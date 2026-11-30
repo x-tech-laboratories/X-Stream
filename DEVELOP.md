@@ -12,29 +12,7 @@ X-Stream ships as a **self-contained Electron desktop app** built with electron-
 
 ### System diagram
 
-```mermaid
-graph TB
-    %% ── Desktop app ────────────────────────────────────────────────────────
-    subgraph APP["Desktop app — Electron"]
-        direction TB
-        subgraph WV["Page — React / Vite (src/)"]
-            UI[React UI]
-            IT["Innertube\n(youtubei.js)"]
-            UI --> IT
-        end
-        subgraph RS["Main process (src/main/)"]
-            HTTP["X-Libs electron/fetch"]
-            FT[FreeTube import]
-            DB[("SQLite\nx-stream.db, cache.db")]
-        end
-        IT -- "fetch shim over IPC" --> HTTP
-        UI -- "documents over IPC" --> DB
-    end
-
-    YT[(YouTube)]
-
-    HTTP --> YT
-```
+![X-Stream system diagram: the Electron app's page and main process, and YouTube](docs/diagrams/system.png)
 
 ### Layer responsibilities
 
