@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatViews, parseViewCount, parseRelativeAge } from '../src/utils/format'
+import { formatViews, parseViewCount, parseRelativeAge } from '../src/web/utils/format'
 
 describe('formatViews', () => {
   it('leaves counts under a thousand alone', () => {

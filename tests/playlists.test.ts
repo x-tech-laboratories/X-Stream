@@ -1,15 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { memory_store } from './memory_store.ts'
 
-const { store: db, clear } = memory_store()
-vi.mock('../src/db/client', () => ({ db: () => db }))
+const { clear } = memory_store()
 
 const {
   createPlaylist, getPlaylist, getPlaylists, renamePlaylist, deletePlaylist,
   addToPlaylist, removeFromPlaylist, reorderPlaylist,
   subscribeToPlaylist, unsubscribeFromPlaylist, getSubscribedPlaylists,
   isPlaylistSubscribed, refreshSubscribedPlaylist, getAllPlaylists,
-} = await import('../src/db/playlists')
+} = await import('../src/web/db/playlists')
 
 function video(id: string) {
   return {

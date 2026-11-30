@@ -1,15 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
-import { ContextMenus } from '@x-tech-laboratories/x-libs/web/react/menus'
-import { Dialogs } from '@x-tech-laboratories/x-libs/web/react/dialog'
-import { Toasts } from '@x-tech-laboratories/x-libs/web/react/toasts'
+import { ContextMenus } from '@x-tech-laboratories/x-app/web/react/menus'
+import { Dialogs } from '@x-tech-laboratories/x-app/web/react/dialog'
+import { Toasts } from '@x-tech-laboratories/x-app/web/react/toasts'
 
 const recordWatch = vi.fn().mockResolvedValue(undefined)
-vi.mock('../src/db/index', () => ({ recordWatch }))
+vi.mock('../src/web/db/index', () => ({ recordWatch }))
 const addToPlaylist = vi.fn().mockResolvedValue(undefined)
-vi.mock('../src/db/playlists', () => ({
+vi.mock('../src/web/db/playlists', () => ({
   getPlaylists: vi.fn().mockResolvedValue([
     { playlistId: 'p1', title: 'Favourites', videos: [{ videoId: 'abc' }] },
     { playlistId: 'p2', title: 'Later', videos: [] },
@@ -18,20 +17,20 @@ vi.mock('../src/db/playlists', () => ({
   createPlaylist: vi.fn(),
 }))
 const openInBrowser = vi.fn()
-vi.mock('../src/utils/desktop', () => ({ openInBrowser }))
+vi.mock('../src/web/utils/youtube_fetch', () => ({ openInBrowser }))
 
-const VideoCard = (await import('../src/components/VideoCard/VideoCard')).default
+const VideoCard = (await import('../src/web/components/VideoCard/VideoCard')).default
 
 function renderCard(props: Partial<Parameters<typeof VideoCard>[0]> = {}) {
   return render(
-    <MemoryRouter>
+    <>
       <div role="list">
         <VideoCard videoId="abc" title="Cool Video" channelId="UC1" channelName="Cool Channel" duration={187} viewCountText="1.4M views" publishedText="2 weeks ago" {...props} />
       </div>
       <ContextMenus />
       <Dialogs />
       <Toasts />
-    </MemoryRouter>,
+    </>,
   )
 }
 
@@ -45,7 +44,7 @@ describe('VideoCard', () => {
   it('shows the length, the channel and the stats', () => {
     renderCard()
     expect(screen.getByText('3:07')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Cool Channel' })).toHaveAttribute('href', '/channel/UC1')
+    expect(screen.getByRole('link', { name: 'Cool Channel' })).toHaveAttribute('href', '#/channel/UC1')
     expect(screen.getByText('1.4M views · 2 weeks ago')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Cool Video' })).toHaveAttribute('href', '#/watch/abc')
   })

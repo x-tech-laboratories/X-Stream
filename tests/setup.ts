@@ -1,8 +1,8 @@
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom/vitest'
 import { vi } from 'vitest'
 
-// X-Libs' popover and dialog stubs need a document; Node tests have no window.
-if (typeof window !== 'undefined') await import('@x-tech-laboratories/x-libs/web/react/test_stubs')
+// X-App's popover and dialog stubs need a document; Node tests have no window.
+if (typeof window !== 'undefined') await import('@x-tech-laboratories/x-app/web/react/test_stubs')
 
 // jsdom does not implement matchMedia — provide a default stub; Node tests have no window.
 if (typeof window !== 'undefined') Object.defineProperty(window, 'matchMedia', {

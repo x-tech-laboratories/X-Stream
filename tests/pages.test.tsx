@@ -1,13 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import Subscriptions from '../src/pages/Channels'
-import Settings from '../src/pages/Settings'
-import Watch from '../src/pages/Watch'
-import Search from '../src/pages/Search'
-import Channel from '../src/pages/Channel'
-import { isSubscribed, subscribe, unsubscribe, getSubscriptions } from '../src/db/index'
+import Subscriptions from '../src/web/pages/Channels'
+import Watch from '../src/web/pages/Watch'
+import Search from '../src/web/pages/Search'
+import Channel from '../src/web/pages/Channel'
+import { isSubscribed, subscribe, unsubscribe, getSubscriptions } from '../src/web/db/index'
 
 // ─── Shared mocks ─────────────────────────────────────────────────────────────
 
@@ -36,8 +34,8 @@ const MOCK_SEARCH_RESULTS = [
   { videoId: 'def456', title: 'Another Video', channelId: 'ch2', channelName: 'Another Channel', thumbnail: '', duration: 240 },
 ]
 
-vi.mock('../src/plugins/manager', async () => {
-  const { create_plugin_host } = await import('@x-tech-laboratories/x-libs/plugins')
+vi.mock('../src/web/plugins/manager', async () => {
+  const { create_plugin_host } = await import('@x-tech-laboratories/x-app/plugins')
   // Stable shared object so vi.mocked(pluginManager.getActive().search)
   // always refers to the same vi.fn() that the component calls.
   const _plugin = {
@@ -77,23 +75,23 @@ vi.mock('../src/plugins/manager', async () => {
 
 // The Channel page reads channel info through the metadata cache; route it
 // straight to the mocked plugin so these tests stay about the page.
-vi.mock('../src/services/metadata', async () => {
-  const { pluginManager } = await import('../src/plugins/manager')
+vi.mock('../src/web/services/metadata', async () => {
+  const { pluginManager } = await import('../src/web/plugins/manager')
   return {
     getChannelInfoCached: (id: string) => pluginManager.getActive().getChannelInfo(id),
     getVideoInfoCached: (id: string) => pluginManager.getActive().getVideoInfo(id),
   }
 })
 
-vi.mock('../src/services/videoCache', () => ({
+vi.mock('../src/web/services/videoCache', () => ({
   getOrFetchChannelVideos: vi.fn().mockResolvedValue(null),
   refreshChannelVideos: vi.fn().mockResolvedValue([]),
   cacheHistoryThumbnails: vi.fn().mockResolvedValue(undefined),
 }))
 
 // Inline vi.fn() — must not reference outer variables (vi.mock is hoisted)
-vi.mock('../src/db/index', () => ({
-  getSettings: vi.fn().mockResolvedValue({ theme: 'system', _id: 'settings', type: 'settings', activePlugin: 'youtubejs', defaultQuality: 'best', privacyMode: true, watchedVideoStyle: 'normal', feedSortMode: 'channel', feedHideWatched: false, channelsHideWatched: false, channelPageHideWatched: false }),
+vi.mock('../src/web/db/index', () => ({
+  getSettings: vi.fn().mockResolvedValue({ theme: 'system', activePlugin: 'youtubejs', startupPage: 'subscriptions', playlistHistoryDays: 90, watchedVideoStyle: 'normal', feedSortMode: 'channel', feedHideWatched: false, channelsHideWatched: false, channelPageHideWatched: false }),
   saveSettings: vi.fn().mockResolvedValue(undefined),
   isSubscribed: vi.fn().mockResolvedValue(false),
   subscribe: vi.fn().mockResolvedValue(undefined),
@@ -104,7 +102,6 @@ vi.mock('../src/db/index', () => ({
   getWatchedVideoIds: vi.fn().mockResolvedValue(new Set()),
   getWatchedChannelIds: vi.fn().mockResolvedValue(new Set()),
   getStaleChannelIds: vi.fn().mockResolvedValue(new Set()),
-  stripInlinedThumbnails: vi.fn().mockResolvedValue(0),
   removeFromHistory: vi.fn().mockResolvedValue(undefined),
   clearHistory: vi.fn().mockResolvedValue(undefined),
   updateHistoryThumbnail: vi.fn().mockResolvedValue(undefined),
@@ -120,7 +117,7 @@ const mockUnsubscribe = vi.mocked(unsubscribe)
 const mockGetSubscriptions = vi.mocked(getSubscriptions)
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <MemoryRouter>{children}</MemoryRouter>
+  <>{children}</>
 )
 
 // ─── Search ───────────────────────────────────────────────────────────────────
@@ -128,23 +125,19 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 describe('Search page', () => {
   function renderSearch(query: string) {
     return render(
-      <MemoryRouter initialEntries={[`/search?q=${encodeURIComponent(query)}`]}>
-        <Routes><Route path="/search" element={<Search />} /></Routes>
-      </MemoryRouter>
+      <Search query={query} />
     )
   }
 
   it('shows hint when no query is provided', () => {
     render(
-      <MemoryRouter initialEntries={['/search']}>
-        <Routes><Route path="/search" element={<Search />} /></Routes>
-      </MemoryRouter>
+      <Search query="" />
     )
     expect(screen.getByText(/enter a search term/i)).toBeInTheDocument()
   })
 
   it('shows loading state while searching', async () => {
-    const { pluginManager } = await import('../src/plugins/manager')
+    const { pluginManager } = await import('../src/web/plugins/manager')
     vi.mocked(pluginManager.getActive().search).mockReturnValueOnce(new Promise(() => {}))
     renderSearch('cats')
     expect(screen.getByLabelText('Loading')).toBeInTheDocument()
@@ -165,11 +158,11 @@ describe('Search page', () => {
   it('channel name links to the channel page', async () => {
     renderSearch('cool video')
     const links = await screen.findAllByRole('link')
-    expect(links.some(l => l.getAttribute('href') === '/channel/ch1')).toBe(true)
+    expect(links.some(l => l.getAttribute('href') === '#/channel/ch1')).toBe(true)
   })
 
   it('shows error message when search fails', async () => {
-    const { pluginManager } = await import('../src/plugins/manager')
+    const { pluginManager } = await import('../src/web/plugins/manager')
     vi.mocked(pluginManager.getActive().search).mockRejectedValueOnce(new Error('Network error'))
     renderSearch('failing query')
     expect(await screen.findByText(/network error/i)).toBeInTheDocument()
@@ -181,14 +174,12 @@ describe('Search page', () => {
 describe('Watch page', () => {
   function renderWatch(videoId: string) {
     return render(
-      <MemoryRouter initialEntries={[`/watch/${videoId}`]}>
-        <Routes><Route path="/watch/:videoId" element={<Watch />} /></Routes>
-      </MemoryRouter>
+      <Watch videoId={videoId} />
     )
   }
 
   it('shows loading state initially', async () => {
-    const { pluginManager } = await import('../src/plugins/manager')
+    const { pluginManager } = await import('../src/web/plugins/manager')
     vi.mocked(pluginManager.getActive().getVideoInfo).mockReturnValueOnce(new Promise(() => {}))
     renderWatch('abc123')
     expect(screen.getByLabelText('Loading')).toBeInTheDocument()
@@ -224,7 +215,7 @@ describe('Watch page', () => {
     renderWatch('dQw4w9WgXcQ')
     await waitFor(() => screen.getByText('Rick Astley'))
     const channelLink = screen.getByRole('link', { name: 'Rick Astley' })
-    expect(channelLink.getAttribute('href')).toBe('/channel/UCuAXFkgsw1L7xaCfnd5JJOw')
+    expect(channelLink.getAttribute('href')).toBe('#/channel/UCuAXFkgsw1L7xaCfnd5JJOw')
   })
 })
 
@@ -252,7 +243,7 @@ describe('Subscriptions page', () => {
     ])
     render(<Subscriptions />, { wrapper })
     const link = await screen.findByRole('link', { name: 'Cool Channel' })
-    expect(link.getAttribute('href')).toBe('/channel/UC1')
+    expect(link.getAttribute('href')).toBe('#/channel/UC1')
   })
 
   it('Unsubscribe button removes the channel from the list', async () => {
@@ -273,14 +264,12 @@ describe('Subscriptions page', () => {
 describe('Channel page', () => {
   function renderChannel(channelId: string) {
     return render(
-      <MemoryRouter initialEntries={[`/channel/${channelId}`]}>
-        <Routes><Route path="/channel/:channelId" element={<Channel />} /></Routes>
-      </MemoryRouter>
+      <Channel channelId={channelId} />
     )
   }
 
   it('shows loading state initially', async () => {
-    const { pluginManager } = await import('../src/plugins/manager')
+    const { pluginManager } = await import('../src/web/plugins/manager')
     vi.mocked(pluginManager.getActive().getChannelInfo).mockReturnValueOnce(new Promise(() => {}))
     renderChannel('UCuAXFkgsw1L7xaCfnd5JJOw')
     expect(screen.getByLabelText('Loading')).toBeInTheDocument()
@@ -296,36 +285,6 @@ describe('Channel page', () => {
     mockIsSubscribed.mockResolvedValueOnce(false)
     renderChannel('UCuAXFkgsw1L7xaCfnd5JJOw')
     expect(await screen.findByRole('button', { name: /^subscribe$/i })).toBeInTheDocument()
-  })
-})
-
-// ─── Settings ─────────────────────────────────────────────────────────────────
-
-describe('Settings page', () => {
-  it('renders theme options', () => {
-    render(<Settings />, { wrapper })
-    expect(screen.getByText(/light/i)).toBeInTheDocument()
-    expect(screen.getByText(/dark/i)).toBeInTheDocument()
-  })
-
-  it('renders startup page options', () => {
-    render(<Settings />, { wrapper })
-    expect(screen.getByText('Startup Page')).toBeInTheDocument()
-    expect(screen.getByText('Subscriptions')).toBeInTheDocument()
-    expect(screen.getByText('Channels')).toBeInTheDocument()
-  })
-
-  it('persists the chosen startup page', async () => {
-    const { saveSettings } = await import('../src/db/index')
-    render(<Settings />, { wrapper })
-    await userEvent.click(screen.getByText('History'))
-    expect(saveSettings).toHaveBeenCalledWith({ startupPage: 'history' })
-  })
-
-  // youtube.js is the only backend now, so no source picker should be offered.
-  it('does not render a video source selector', () => {
-    render(<Settings />, { wrapper })
-    expect(screen.queryByText('Video Source')).not.toBeInTheDocument()
   })
 })
 

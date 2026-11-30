@@ -1,17 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
 
 const isSubscribed = vi.fn()
 const subscribe = vi.fn().mockResolvedValue(undefined)
 const unsubscribe = vi.fn().mockResolvedValue(undefined)
-vi.mock('../src/db/index', () => ({ isSubscribed, subscribe, unsubscribe }))
+vi.mock('../src/web/db/index', () => ({ isSubscribed, subscribe, unsubscribe }))
 
-const ChannelCard = (await import('../src/components/ChannelCard/ChannelCard')).default
+const ChannelCard = (await import('../src/web/components/ChannelCard/ChannelCard')).default
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <MemoryRouter>{children}</MemoryRouter>
+  <>{children}</>
 )
 
 function renderCard(props: Partial<Parameters<typeof ChannelCard>[0]> = {}) {
@@ -29,7 +28,7 @@ describe('ChannelCard', () => {
 
   it('links to the channel page', async () => {
     renderCard()
-    expect(screen.getByRole('link')).toHaveAttribute('href', '/channel/UC1')
+    expect(screen.getByRole('link')).toHaveAttribute('href', '#/channel/UC1')
   })
 
   it('shows Subscribe when not subscribed', async () => {

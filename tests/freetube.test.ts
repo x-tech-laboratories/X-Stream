@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { freetube_read_data, freetube_scan, parse_database } from '../src/main/freetube'
+import { freetube_read_data, freetube_scan, parse_database } from '../src/daemon/freetube'
 
 function data_folder(files: Record<string, string>): string {
   const folder = mkdtempSync(join(tmpdir(), 'x-stream-freetube-'))

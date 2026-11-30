@@ -30,7 +30,7 @@ describe('SABR client identification', () => {
   })
 
   it('requests the iOS client, which YouTube accepts without a PoToken', async () => {
-    const source = await import('../src/plugins/youtubejs/innertube?raw')
+    const source = await import('../src/web/plugins/youtubejs/innertube?raw')
       .then(m => m.default as string)
       .catch(async () => {
         const fs = await import('node:fs/promises')

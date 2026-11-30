@@ -1,23 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { memory_store } from './memory_store.ts'
 
-const { store: db, clear } = memory_store()
-vi.mock('../src/db/client', () => ({ db: () => db }))
+const { cache: db, clear } = memory_store()
 
 const getChannelInfo = vi.fn()
 const getVideoInfo = vi.fn()
-vi.mock('../src/plugins/manager', () => ({
+vi.mock('../src/web/plugins/manager', () => ({
   pluginManager: { getActive: () => ({ getChannelInfo, getVideoInfo }) },
 }))
 
 const getSubscriptions = vi.fn().mockResolvedValue([])
 const getHistory = vi.fn().mockResolvedValue([])
-vi.mock('../src/db/index', () => ({ getSubscriptions, getHistory }))
+vi.mock('../src/web/db/index', () => ({ getSubscriptions, getHistory }))
 
 const { refreshStaleOnce, backfillOnce, startRefresher, stopRefresher, isRefresherRunning } =
-  await import('../src/services/refresher')
+  await import('../src/web/services/refresher')
 const { setMetadata, getMetadata, METADATA_TTL_MS, MAX_FAILURES } =
-  await import('../src/db/metadata')
+  await import('../src/web/db/metadata')
 
 async function reset() {
   clear()

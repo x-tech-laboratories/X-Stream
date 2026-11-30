@@ -1,10 +1,8 @@
-// Puts the main process's methods on the page's window as window.x_stream and window.x_stream_device, and its events
-// as window.x_stream_events.
+// Gives the desktop app's page its calls to the main process, under the names the page looks for.
 
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer } from "electron";
+import { run_preload } from "@x-tech-laboratories/x-app/app/preload";
 
-import { x_stream_bridge, x_stream_device_bridge, x_stream_events } from '../shared/bridge.ts'
+import { app } from "../app.ts";
 
-x_stream_bridge.expose(contextBridge, ipcRenderer)
-x_stream_device_bridge.expose(contextBridge, ipcRenderer)
-x_stream_events.expose(contextBridge, ipcRenderer)
+run_preload(app, { contextBridge, ipcRenderer });

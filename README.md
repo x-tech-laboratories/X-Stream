@@ -6,50 +6,67 @@
 
 A free, open source, privacy-respecting YouTube client.
 
-X-Stream lets you browse and watch YouTube content without being tracked by Google. Your data lives on your device, with no account and no server of ours involved.
+X-Stream lets you browse and watch YouTube without being tracked by Google: search, channels, playback up to 4K, and
+your own subscriptions, watch history and playlists, with no Google account. It runs on X-App's base app: in a browser
+against your own server, as a desktop app with its own copy, and as an Android app with its own copy, all kept alike
+through your server.
 
 ## Platforms
 
 | Platform | How |
 |----------|-----|
-| Desktop | Electron (Linux / macOS / Windows) |
-| Mobile | React Native — planned |
+| Web | The server (`npm start`, or the NixOS module), reached in any browser |
+| Desktop | Electron (Linux AppImage and Flatpak), keeping its own copy in a daemon |
+| Android | Capacitor, keeping its own copy |
+
+Each push to main is released on GitHub with the APK, the AppImage and the Flatpak.
 
 ## Your data
 
-Subscriptions, playlists, watch history and settings are kept in `x-stream.db` in the app's profile folder
-(`~/.config/x-stream` on Linux), and copies of YouTube's channel and video details in `cache.db` beside it. The first
-start of this version brings over the copy earlier versions kept in the window's own storage, and leaves that copy where
-it was.
+Subscriptions, playlists, watch history and settings are kept in `x-stream.db`: on the server where its config says, and
+in the desktop app's profile folder (`~/.config/x-stream` on Linux). Settings → Sync pairs devices, and every device
+keeps a full copy. The database is backed up once a day, keeping the last 14; Settings → Backups backs up by hand and
+restores a backup, backing up the current data first. A database from an earlier X-Stream is backed up and moved over
+the first time this version opens it.
 
-`x-stream.db` is backed up once a day into `backups` beside it, keeping the last 14; Settings → Backups backs up by
-hand, changes that, and restores a backup, backing up the current data first. `cache.db` is not backed up, since it is
-fetched again.
+Copies of YouTube's channel and video details are kept by each device's page and never synced or backed up, since they
+are fetched again. The YouTube session cookie, which unlocks 720p and up, stays on the device it was pasted on.
 
 Every change to a playlist of your own is kept: History on the playlist goes back to an earlier version, and Changes on
-the Playlists page brings back a deleted playlist. Older versions go after 90 days, which Settings → Playlist history
-changes. The watch history is a log of what was watched rather than something edited, and a subscription or a
-subscribed playlist is only followed, not edited, so neither has a history of its own.
+the Playlists page brings back a deleted playlist. Older versions go after 90 days, which Settings → History changes.
 
-X-Stream has no server, so nothing syncs between devices.
+The page reaches YouTube through whichever host it runs on, since a browser's rules block it: the desktop app's main
+process, your server for a browser, or Android itself on a phone. Nothing else is reached.
+
+## Running the server
+
+On NixOS, the flake's module runs it:
+
+```nix
+inputs.x-stream.url = "github:x-tech-laboratories/X-Stream?dir=nix";
+# in a configuration:
+imports = [ inputs.x-stream.nixosModules.default ];
+services.x-stream.enable = true;   # port 7790
+```
+
+Elsewhere, `npm start` serves the page and the API on port 7790, reading `X_STREAM_CONFIG` (see
+`config.example.json`) and the accounts file `X_STREAM_PASSWORD_HASH_FILE`, which `npm run hash-password -- <name>`
+writes.
 
 ## Development
 
-X-Stream uses a [Nix](https://nixos.org/) dev environment for reproducible builds.
-
 ```bash
-nix develop        # or nix-shell: Node 24 and Electron
+nix-shell nix/shell.nix   # Node 24 and Electron
 npm install
-npm run dev        # the desktop app, reloading as the code changes
-npm run build      # type-checks, then builds into out/
-npm start          # runs the built app
-npm test           # one pass of the tests
+npm run dev               # the desktop app on dev-data/desktop, reloading as the code changes
+npm run dev:server        # the server, and npm run dev:web for the page against it
+npm test                  # one pass of the tests
+npm run typecheck
 npm run lint
 ```
 
-## Project structure
-
-See [DEVELOP.md](DEVELOP.md) for the full architecture, tech stack, and roadmap.
+See [docs/architecture.md](docs/architecture.md) for how it fits together and [docs/roadmap.md](docs/roadmap.md) for
+what is next.
 
 ## License
 

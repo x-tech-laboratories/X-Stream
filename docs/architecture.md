@@ -1,0 +1,82 @@
+# Architecture
+
+X-Stream runs on X-App's base app. `src/app.ts` is its `define_app`: its name, port and files, the YouTube sites the
+page reaches, the host table reading FreeTube on this computer, and the features, each bringing its tables, calls and
+settings to the one database every device keeps and syncs.
+
+![X-Stream's hosts: a browser on the server, the desktop app with its main process and daemon, and the Android app, each reaching YouTube its own way and syncing through the server](diagrams/system.png)
+
+The drawing's source is `docs/diagrams/system.drawio`; export it to `system.png` again after changing it.
+
+## Source layout
+
+```
+src/
+  app.ts               the define_app every part runs from
+  shared/              runs on the server, in the daemon and in the phone's page
+    library/           subscriptions, watches, own and saved playlists: tables, calls, their specs, the playlists' history
+    legacy.ts          moves a database an older version laid out as documents into the tables, once
+    settings.ts        X-Stream's settings beside the base's
+    youtube.ts         the YouTube hosts the page reaches and the headers YouTube insists on
+    this_computer.ts   the FreeTube table only this computer's own window reaches
+  server/main.ts       the web server on X-App's run_server
+  daemon/              the desktop app's daemon on X-App's run_daemon, and its reading of FreeTube's data
+  main/, preload/      the desktop app, one call each to X-App's run_desktop and run_preload
+  web/                 the React page on X-App's render_app
+    pages.tsx          the pages in the sidebar and the ones a link opens
+    components/        the app's own widgets: the chrome around the pages, video and channel cards, the player, comments
+    pages/             one folder per page, and the app's own Settings sections
+    db/                the page's data calls, and its own cache of YouTube's data
+    plugins/           video sources on X-App's plugin host; youtube.js is bundled
+    services/          the cache read-through and refresher, SABR playback, BotGuard
+    utils/             YouTube's links and fetch, the cookie, formatting
+config/                the TypeScript, Vite, Electron, Vitest and electron-builder configs, from X-App's presets
+nix/                   the flake on X-App's Nix lib
+tests/                 one *.test.ts per behaviour
+```
+
+## Data
+
+The user's own things are synced tables: `library_subscriptions` (by channel, its avatar kept inline since every page's
+sidebar shows it), `library_watches` (one row per video, counting watches), `library_playlists` (the user's own, their
+videos in order as JSON) and `library_saved_playlists` (copies of YouTube playlists the user follows). Every change to
+one of the user's own playlists is kept by X-App's item history, so any version can be restored and a deleted playlist
+brought back; Changes on the Playlists page lists them. Settings are X-App's, with X-Stream's under `stream.`.
+
+Copies of YouTube's data, such as a channel's videos and its details, are kept in the page's own IndexedDB
+(`src/web/db/cache.ts`): they never sync or go into a backup, since YouTube hands them out again, and every host keeps
+them alike. They are refetched only when stale, and the refresher renews the stale ones in the background.
+
+The YouTube session cookie, which unlocks 720p and up, is kept in the page's own storage on each device.
+
+A database from before X-Stream ran on X-App held every item as a JSON document under a prefixed id, such as
+`sub-<channel>`. Opening one backs it up, sets the old tables aside, and moves every item, setting and playlist version
+into the tables (`src/shared/legacy.ts`); the old cookie moves into the device's own storage the first time the page asks.
+
+## YouTube
+
+youtubei.js runs in the page, and YouTube's API and video hosts send no cross-origin headers, so the page reaches them
+through X-App's `page().outside_fetch`, which each host sends: the desktop app's main process, streaming the body back
+as it arrives; the server for a signed-in browser, at `POST /api/outside`; and Android's own HTTP on a phone. Every host
+reaches only the hosts in `src/shared/youtube.ts` and pins `Origin` and `Referer` to `https://www.youtube.com`.
+
+Playback runs over SABR, YouTube's streaming protocol, with shaka-player and googlevideo's adapter: the `IOS` Innertube
+client gives stream URLs that need no deciphering, BotGuard (`src/web/services/botguard.ts`) mints the proof-of-origin
+token by running YouTube's script in the page, and the adapter sends each segment request through the outside fetch.
+
+## The page
+
+`src/web/main.tsx` starts the video source plugins, then X-App's `render_app`, which draws the sign-in or Connections,
+the shell and Settings, and routes by the URL's hash: Subscriptions, Channels, Playlists and History in the sidebar, and
+`#/watch/<id>`, `#/channel/<id>`, `#/search/<query>`, `#/playlist/<id>` (`#/playlist/yt/<id>` for a saved YouTube
+playlist) and `#/changes` from links. The page an empty route opens is the setting `stream.startup_page`. The top bar's
+search opens a pasted video or channel link and searches for anything else; the subscribed channels sit under the
+sidebar's rows. Settings holds X-Stream's own sections under General: how watched videos show, the startup page, the
+YouTube cookie, the FreeTube import where this computer's daemon reads FreeTube's data, and the video sources.
+
+## Packaging
+
+The flake lives in `nix/`, reached as `github:x-tech-laboratories/X-Stream?dir=nix`: `packages.default` is the server
+and the built page, `packages.desktop` the desktop app, and `nixosModules.default` the server's NixOS module, all from
+X-App's Nix lib. CI runs X-App's actions: build, tests and lint on every push and pull request, and on every push to main
+the desktop AppImage and Flatpak and the Android APK, released as the latest GitHub release.
