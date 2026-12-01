@@ -1,0 +1,92 @@
+// X-Stream's own Settings sections: how lists show and the startup page, this device's YouTube cookie, and the FreeTube
+// import where this computer's daemon reads FreeTube's data.
+
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { set_page_api } from '@x-tech-laboratories/x-app/app/web/page'
+import type { PageApi } from '@x-tech-laboratories/x-app/app/protocol'
+
+import { stream_settings } from '../src/web/pages/Settings/Settings'
+import { read_sign_in } from '../src/web/utils/youtube_sign_in'
+import { api } from '../src/web/db/index'
+import { memory_store } from './memory_store'
+
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
+
+function show(settings: Record<string, unknown> = {}, set_setting = vi.fn(async () => undefined)) {
+  const sections = stream_settings({ settings, set_setting })
+  render(<>{sections.map(section => <section key={section.id} aria-label={section.heading}>{section.content}</section>)}</>)
+  return { sections, set_setting }
+}
+
+describe('Settings', () => {
+  it('sets the startup page and how watched videos show', async () => {
+    memory_store()
+    const { set_setting } = show({ 'stream.startup_page': 'subscriptions' })
+
+    await userEvent.click(screen.getByText('History'))
+    await userEvent.click(screen.getByText('Dim'))
+
+    expect(set_setting).toHaveBeenCalledWith('stream.startup_page', 'history')
+    expect(set_setting).toHaveBeenCalledWith('stream.watched_style', 'dim')
+  })
+
+  it('keeps the YouTube cookie on this device and clears it', async () => {
+    memory_store()
+    show()
+
+    await userEvent.type(screen.getByLabelText('YouTube session cookie'), 'SID=abc')
+    await userEvent.click(screen.getByRole('button', { name: 'Save cookie' }))
+    expect(read_sign_in()).toBe('SID=abc')
+    expect(screen.getByText('Cookie saved')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(read_sign_in()).toBe('')
+  })
+
+  it('offers the FreeTube import only where this computer reads FreeTube', () => {
+    memory_store()
+    const { sections } = show()
+
+    expect(sections.map(section => section.id)).not.toContain('freetube')
+  })
+
+  it('finds FreeTube, shows what it holds and brings in what was chosen', async () => {
+    const { database } = memory_store()
+    const bound = (await import('../src/app')).app.bind_methods(() => database, () => undefined) as Record<string, (...args: unknown[]) => unknown>
+    const freetube = {
+      find_freetube_folders: vi.fn(async () => ['/home/me/.config/FreeTube']),
+      read_freetube_folder: vi.fn(async () => ({
+        subscriptions: [{ id: 'UC1', name: 'Cool', thumbnail: '' }],
+        history: [{ videoId: 'v1', title: 'One', channelId: 'UC1', channelName: 'Cool', thumbnail: '', duration: 5, watchedAt: '2026-01-01T00:00:00.000Z' }],
+      })),
+    }
+    const calls = Object.fromEntries(Object.entries(bound).map(([name, call]) => [name, async (...args: unknown[]) => call(...args)]))
+    set_page_api({ host: 'desktop', calls: calls as PageApi['calls'], device: null, backups: null, tables: { freetube }, on_change: () => () => undefined })
+    show()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Find FreeTube Data' }))
+    expect(await screen.findByText('/home/me/.config/FreeTube')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: /Subscriptions/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }))
+
+    expect(await screen.findByText(/Import complete/)).toHaveTextContent('1 history entry')
+    expect((await api().list_watches()).total).toBe(1)
+    expect(await api().list_subscriptions()).toEqual([])
+  })
+
+  it('says when FreeTube is not on this computer', async () => {
+    memory_store()
+    const tables = { freetube: { find_freetube_folders: vi.fn(async () => []), read_freetube_folder: vi.fn() } }
+    set_page_api({ host: 'desktop', calls: {} as PageApi['calls'], device: null, backups: null, tables, on_change: () => () => undefined })
+    show()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Find FreeTube Data' }))
+
+    expect(await screen.findByText(/No FreeTube installation found/)).toBeInTheDocument()
+  })
+})

@@ -1,164 +1,45 @@
-# X-Stream — instructions for AI agents
+# Instructions for AI agents
 
-## Repo layout
+X-Stream is a private YouTube client: search, channels, playback, and the user's own subscriptions, watch history and
+playlists. It is a React page that runs in a browser against its own server, in Electron with its own database, and on
+Android in Capacitor with its own database, all syncing through the server. Read `README.md` first, then
+`docs/architecture.md`. It follows the [X-Tech Application Standard](https://x-tech-laboratories.github.io/standards/application/).
 
-```
-X-Stream/
-├── src/             React UI — the app itself (the page in the Electron window)
-├── src/main/        Electron main process: the window, YouTube requests, FreeTube import
-├── src/preload/     Puts the main process's methods on the page as window.x_stream
-├── src/shared/      The bridge's method table, shared by main, preload and page
-├── resources/       The app's icons
-└── shell.nix        Nix dev shell (Node 24, Electron, git)
-```
+## Setup and checks
 
-Full architecture and roadmap are in [DEVELOP.md](DEVELOP.md).
+- `nix-shell nix/shell.nix` (or `nix develop ./nix`) gives Node 24 and an Electron that runs on NixOS; then `npm install`.
+- `npm run typecheck`, `npm test` and `npm run lint` must pass before you propose a change.
+- While working, run only the tests for what you changed (`npx vitest run --config config/vitest.config.ts tests/<file>`); CI runs the full suite.
+- To look at the app, build it and run it under its own Xvfb display with `--mute-audio`, never on the user's screen; a
+  video plays muted.
 
-## Dev environment
+## Rules
 
-All development happens inside the Nix shell. Enter it once at the start of a session:
-
-```bash
-nix-shell   # provides Node 24, npm, Electron, git
-```
-
-- **Install libraries here** — never `npm install` outside the shell
-- **Run all build, test, and run commands from inside the shell**
-- To add a new tool to the environment, add it to `shell.nix` and re-enter the shell
-
-## Running things
-
-```bash
-# Desktop app — this is the whole app
-npm run dev
-```
-
-## React UI (`src/`) + Electron (`src/main/`, `src/preload/`)
-
-- `src/` is the app; it runs as the page in the Electron window, built by electron-vite (`electron.vite.config.ts`)
-- **Routing**: React Router 7 with a hash router, since the built page loads from a file — routes in `src/App.tsx`; `Layout` wraps the tab pages, `/watch/:videoId` and `/channel/:channelId` render inside it
-- **Widgets and look**: pages are drawn with X-App's React widgets (`Shell`, `MediaTile`, `MenuButton`, `Segmented`, `Switch`, `use_resource`, `confirm_dialog`, …) on Halon's stylesheets, imported once in `src/main.tsx`; the app's own CSS holds only layout and player rules on Halon's tokens, never raw colours
-- **Theme**: `src/theme.ts` is X-App's `theme_choice`, kept in the settings and mirrored in this browser
-- **Pages**: `src/pages/<Name>/` (Search, Watch, Channel, Subscriptions, Channels, History, Settings). There is no Home page — `/` redirects to the user's configured startup page.
-- **Data layer**: `src/db/` makes PouchDB-style document calls (`src/shared/documents.ts`) that the main process answers on SQLite (`src/main/documents.ts`, `src/main/store.ts`): the user's documents in `x-stream.db`, backed up daily by X-App `sqlite_backups` with personal playlists' history from X-App `create_history` (`src/main/playlist_history.ts`), and the `metadata-`/`channelcache-` copies of YouTube's data in `cache.db`, which backups leave out; tests run the same tables in memory (`tests/memory_store.ts`); the plugin system (`src/plugins/`, X-App's plugin host with the youtubejs plugin bundled, each plugin providing a `video_source`) fetches YouTube data
-- **Desktop-only features** (e.g. FreeTube import) run in the main process (`src/main/`), are listed in the bridge table in `src/shared/bridge.ts` (X-App `define_bridge`), wrapped in `src/utils/desktop.ts`, and guarded with `is_desktop()` in the page
-- The window comes from X-App `create_window`: links and other sites open in the browser, and its size and place are kept in `window.json` in the app's data folder
-
-### The fetch shim — read before touching networking
-
-youtubei.js runs *in the page*, so YouTube requests would normally hit CORS. They are
-sent from the main process instead (X-App `electron/fetch`) via `Innertube.create({ fetch })`.
-`desktop_fetch` brings the whole body back in one bridge reply; `desktop_stream_fetch` opens
-`http_stream` and gets the body as `stream_chunk` events (`x_stream_events`), so a
-`ReadableStream` body reaches the player as it arrives.
-Two non-obvious rules, both enforced by `tests/desktop_fetch.test.ts`:
-
-- **Pin `Origin`/`Referer` to `https://www.youtube.com`.** InnerTube returns `403` for any
-  cross-origin value, including an empty one.
-- **New outbound hosts** must be added to `YOUTUBE_HOSTS` in `src/shared/bridge.ts`; the
-  main process refuses everything else, since the page also runs YouTube's BotGuard script.
-
-Adding a native command: write it in `src/main/`, add it to `XStreamApi` and the method
-list in `src/shared/bridge.ts`, answer it in `src/main/index.ts`, then wrap it in
-`src/utils/desktop.ts`.
-
-### Performance — the rules that keep pages fast
-
-Three constraints, each of which was a real regression:
-
-- **Never refetch a fresh cache.** Channel caches carry `fetchedAt`; use
-  `getStaleChannelIds()` before refreshing. Refreshing everything on mount made the
-  subscriptions feed take ~8s to settle.
-- **The page sends no `Referer`.** `index.html` sets `<meta name="referrer" content="no-referrer">`:
-  Google's image hosts (`yt3.googleusercontent.com`, `yt3.ggpht.com`) answer `429` to a foreign
-  Referer, which broke avatars and banners in dev.
-- **Never store images as base64.** Thumbnails are URLs rendered by
-  `<img loading="lazy">`. Inlining them cost hundreds of requests per refresh and
-  produced a ~75 MB PouchDB that slowed every read. Channel *avatars* are the one
-  exception — few, small, and shown on every page.
-- **Paginate long lists.** Channel and History grids render in chunks with X-App's
-  `use_reveal`.
-
-### Video playback — why it isn't just `<video src>`
-
-YouTube stops muxing video+audio at **360p**; every higher quality is an adaptive
-(video-only) stream that must be combined with a separate audio stream via MSE. The
-player (`src/components/SabrPlayer/`) streams over SABR with shaka-player and
-googlevideo's adapter:
-
-- **Use the `IOS` Innertube client.** It's the only one whose stream URLs need no
-  signature deciphering; WEB/ANDROID/TV require a JS evaluator we don't ship.
-- Segment requests go through `desktop_stream_fetch` (`src/services/shakaAdapter.ts`), since
-  `googlevideo.com` sends no `Access-Control-Allow-Origin`; the UMP decoder reads the
-  streamed body chunk by chunk, the way it would a browser fetch.
-- BotGuard (`src/services/botguard.ts`) mints the proof-of-origin token by running
-  YouTube's script in the page, which is why the CSP in `index.html` allows `'unsafe-eval'`.
-
-### youtubei.js payload repairs
-
-`repairYouTubePayload` in `src/utils/desktop.ts` patches responses in transit to
-work around live schema changes that youtubei.js 17.2.0 cannot parse — currently
-a missing `commentEntityPayload.avatar` (which throws for the whole response) and
-comment replies moving to `subThreads`. Check whether upstream has caught up
-before adding more, and delete the repairs once it has.
-
-Adding a page: create `src/pages/<Name>/<Name>.tsx` (+ `.css`, `index.ts`), then add a `<Route>` in `src/App.tsx`.
-
-## Commands
-
-| Task | Command |
-|------|---------|
-| Lint | `npm run lint` |
-| Tests | `npm test` |
-| Type-check | `npm run typecheck` |
-| Desktop dev | `npm run dev` |
-| Desktop build | `npm run build` (into `out/`), then `npm start` |
-
-## Conventions
-
-- TypeScript strict mode everywhere; no `any` unless unavoidable and documented
-- React: pages live in `src/pages/<Name>/`, shared UI in `src/components/<Name>/`; each folder has an `index.ts` re-export
-- Document IDs use a typed prefix: `sub-<channelId>`, `history-<videoId>`, `playlist-<id>`, `playlistsub-<id>`, `settings`, `channelcache-<channelId>`, `metadata-<kind>-<id>`
-
-## Documentation
-
-Keep documentation in sync with every code change:
-
-- **`AGENTS.md`** — update whenever commands, conventions, or project structure change
-- **`DEVELOP.md`** — update the relevant section when adding or removing a significant capability; tick roadmap checkboxes as items complete
-
-Do not create separate design or decision documents — use the conversation and `DEVELOP.md` instead.
-
-## Tests
-
-Run the relevant suite before committing:
-
-```bash
-# Vitest: the files covering what changed
-npx vitest run tests/<file>.test.ts
-```
-
-All tests must pass before committing. If a test suite doesn't exist for the changed area, note it explicitly.
-
-## Committing
-
-1. **Run tests** for the changed area (see above).
-2. **Update docs** — tick roadmap items, update DEVELOP.md, update AGENTS.md if conventions changed.
-3. **Stage precisely** — add specific files, not `git add .`; never stage `.env`, secrets, or build artefacts.
-4. **Commit message format** — [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
-   - First line: `<type>[scope]: <short imperative summary>` (≤ 72 chars), e.g. `fix(player): ...`
-   - Body (optional): explain *why*, not *what*
-   - End with an `Assisted-by:` trailer naming the AI tool used, e.g. `Assisted-by: Claude Code`
-5. **One logical change per commit** — don't bundle unrelated fixes.
-6. **Land through a pull request.** `main` is protected; CI must pass before merging.
-
-## Response style
-
-- Be concise. One sentence per update while working; one or two sentences at the end summarising what changed and what's next.
-- No preamble ("Sure!", "Great question!", "I'll now…"). Start with the action.
-- No trailing summaries restating what the diff already shows.
-- Prefer a direct answer over a list of options when the right answer is clear.
-- Skip comments that explain *what* code does — only add them when the *why* is non-obvious.
+- The library lives in `src/shared/library/` (tables, calls and their specs, the playlists' history); `src/app.ts` only
+  lists features. Code in `src/shared/` runs on the server, in the daemon and in the phone's page: no DOM, no `node:` imports.
+- A store call that only reads is named `list_`, `get_`, `search_`, `lookup_` or `export_`; any other name announces a change.
+- A released migration step is never edited; add a new step after it.
+- YouTube is reached only through `src/web/utils/youtube_fetch.ts`, which X-App's `page().outside_fetch` sends from
+  whichever host the page runs on. A new YouTube host goes into `youtube_sites` in `src/shared/youtube.ts`; every host
+  refuses all others, since the page also runs YouTube's BotGuard script. `Origin` and `Referer` stay pinned to
+  `https://www.youtube.com` there: InnerTube answers 403 to any other value, an empty one included.
+- Copies of YouTube's data (channel videos, channel and video details) go in the page's own cache (`src/web/db/cache.ts`),
+  never in a synced table; the user's own things go in the tables.
+- Never refetch a fresh cache: channel caches carry `fetchedAt`, so use `getStaleChannelIds()` before refreshing.
+- Thumbnails are URLs drawn with `<img loading="lazy">`, never stored as base64; channel avatars are the one exception,
+  few and shown on every page. The page sends no `Referer` (`src/web/index.html`), since Google's image hosts answer 429
+  to a foreign one.
+- Playback runs over SABR with shaka-player and googlevideo's adapter (`src/web/components/SabrPlayer/`,
+  `src/web/services/shakaAdapter.ts`) on the `IOS` Innertube client, the only one whose stream URLs need no deciphering.
+  shaka-player stays on 4 (see `docs/roadmap.md`).
+- `repairYouTubePayload` patches YouTube's JSON on the way back for shapes youtubei.js cannot parse yet; delete a repair
+  once youtubei.js catches up.
+- The YouTube session cookie stays on the device (`src/web/utils/youtube_sign_in.ts`), never in a synced setting.
+- Use X-App widgets and Halon classes; `app.css` holds layout only and never a colour. A widget two apps could use goes into X-App.
+- Tests use a throwaway database (`:memory:` or a temp file), never `dev-data/` or a real profile.
+- Comments are one plain line saying what the code does now; names are snake_case, components PascalCase.
+- Commit messages follow Conventional Commits and end with an `Assisted-by:` trailer naming the tool.
+- When a task is ambiguous, stop and ask rather than guess.
 
 ## X-Tech standards
 

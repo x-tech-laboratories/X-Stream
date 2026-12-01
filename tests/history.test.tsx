@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
-import { Dialogs } from '@x-tech-laboratories/x-libs/web/react/dialog'
+import { Dialogs } from '@x-tech-laboratories/x-app/web/react/dialog'
 
 const entry = {
   _id: 'history-abc', type: 'history', videoId: 'abc', title: 'Cool Video', channelId: 'UC1', channelName: 'Cool Channel',
@@ -11,12 +10,12 @@ const entry = {
 const getHistory = vi.fn()
 const clearHistory = vi.fn().mockResolvedValue(undefined)
 const removeFromHistory = vi.fn().mockResolvedValue(undefined)
-vi.mock('../src/db/index', () => ({ getHistory, clearHistory, removeFromHistory, recordWatch: vi.fn() }))
+vi.mock('../src/web/db/index', () => ({ getHistory, clearHistory, removeFromHistory, recordWatch: vi.fn() }))
 
-const History = (await import('../src/pages/History/History')).default
+const History = (await import('../src/web/pages/History/History')).default
 
 function renderHistory() {
-  return render(<MemoryRouter><History /><Dialogs /></MemoryRouter>)
+  return render(<><History /><Dialogs /></>)
 }
 
 describe('History page', () => {

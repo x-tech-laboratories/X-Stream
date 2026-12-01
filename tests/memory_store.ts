@@ -1,38 +1,29 @@
-// The desktop app's document tables on in-memory SQLite, for tests that put them in place of src/db/client.
+// X-Stream's database in memory with the page's calls on it, as a host would answer them, and the YouTube cache in
+// memory, for tests of the page's data calls.
 
 import { DatabaseSync } from 'node:sqlite'
+import { set_page_api } from '@x-tech-laboratories/x-app/app/web/page'
+import type { PageApi } from '@x-tech-laboratories/x-app/app/protocol'
 
-import { document_table, install_documents, routed_documents } from '../src/main/documents.ts'
-import { install_playlist_history, playlist_history } from '../src/main/playlist_history.ts'
-import type { DocumentStore, StoredDocument } from '../src/shared/documents.ts'
+import { app } from '../src/app.ts'
+import { memory_cache, set_cache, type CacheStore } from '../src/web/db/cache.ts'
 
-export function memory_store() {
-  const user = new DatabaseSync(':memory:')
-  install_documents(user)
-  install_playlist_history(user)
-  const cache = new DatabaseSync(':memory:')
-  install_documents(cache)
-  const routed = routed_documents(document_table(() => user, { after_write: (database) => playlist_history.record(database) }), document_table(() => cache))
+const tables = ['library_subscriptions', 'library_watches', 'library_playlists', 'library_saved_playlists', 'playlist_history_versions', 'playlist_history_versions_pending', 'settings']
 
-  const store = {
-    get: async (id: string) => {
-      const document = routed.documents_get(id)
-      if (!document) throw new Error(`Missing document: ${id}`)
-      return document
-    },
-    put: async (document: StoredDocument) => routed.documents_put(document),
-    remove: async (document_or_id: StoredDocument | string, rev?: string) =>
-      typeof document_or_id === 'string' ? routed.documents_remove(document_or_id, rev) : routed.documents_remove(document_or_id._id, document_or_id._rev),
-    allDocs: async (options: Parameters<typeof routed.documents_all>[0]) => routed.documents_all(options),
-    bulkDocs: async (documents: StoredDocument[]) => routed.documents_bulk(documents),
-  } as DocumentStore
-
+export function memory_store(): { database: DatabaseSync, cache: CacheStore, clear: () => Promise<void> } {
+  const database = new DatabaseSync(':memory:')
+  app.open_store(database)
+  const bound = app.bind_methods(() => database, () => undefined) as Record<string, (...args: unknown[]) => unknown>
+  const calls = Object.fromEntries(Object.entries(bound).map(([name, call]) => [name, async (...args: unknown[]) => call(...args)]))
+  set_page_api({ host: 'desktop', calls: calls as PageApi['calls'], device: null, backups: null, on_change: () => () => undefined })
+  const cache = memory_cache()
+  set_cache(cache)
   return {
-    store,
-    user,
-    clear: () => {
-      for (const database of [user, cache]) database.exec('DELETE FROM documents')
-      user.exec('DELETE FROM playlist_versions; DELETE FROM playlist_versions_pending')
+    database,
+    cache,
+    clear: async () => {
+      for (const table of tables) database.exec(`DELETE FROM ${table}`)
+      await cache.clear()
     },
   }
 }

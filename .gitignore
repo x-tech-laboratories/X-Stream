@@ -1,37 +1,10 @@
-# Dependencies
+.claude/
 node_modules
-
-# Build outputs
-dist/
 out/
-
-# Vite
-.vite/
-
-# TypeScript
-*.tsbuildinfo
-
-# Environment
-.env
-.env.local
-.env.*.local
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Editor
-.vscode/settings.json
-.idea/
-*.swp
-*.swo
-
-# PouchDB local databases (created at runtime in Node/Electron)
-x-stream/
-x-stream-test*/
-_pouch_*/
-
-# Nix
+dist/
 result
 result-*
-.direnv/
+*.tsbuildinfo
+dev-data/
+coverage/
+android/

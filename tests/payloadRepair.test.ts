@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { repairYouTubePayload } from '../src/utils/desktop'
+import { repairYouTubePayload } from '../src/web/utils/youtube_fetch'
 
 /**
  * These guard two live YouTube schema changes that crash youtubei.js 17.2.0.

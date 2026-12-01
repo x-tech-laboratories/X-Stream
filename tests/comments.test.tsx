@@ -4,11 +4,11 @@ import userEvent from '@testing-library/user-event'
 
 const getComments = vi.fn()
 const getCommentReplies = vi.fn()
-vi.mock('../src/plugins/manager', () => ({
+vi.mock('../src/web/plugins/manager', () => ({
   pluginManager: { getActive: () => ({ getComments, getCommentReplies }) },
 }))
 
-const Comments = (await import('../src/components/Comments/Comments')).default
+const Comments = (await import('../src/web/components/Comments/Comments')).default
 
 function comment(overrides: Record<string, unknown> = {}) {
   return {

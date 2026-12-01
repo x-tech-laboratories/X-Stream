@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { create_plugin_host, define_plugin } from '@x-tech-laboratories/x-libs/plugins'
-import { createPluginManager, youtubeJsPlugin, type XStreamApi } from '../src/plugins/manager'
-import type { VideoPlugin, VideoInfo, SearchResult, ChannelInfo } from '../src/plugins/types'
+import { create_plugin_host, define_plugin } from '@x-tech-laboratories/x-app/plugins'
+import { createPluginManager, youtubeJsPlugin, type XStreamApi } from '../src/web/plugins/manager'
+import type { VideoPlugin, VideoInfo, SearchResult, ChannelInfo } from '../src/web/plugins/types'
 
 // Minimal stub source for testing the manager in isolation
 function makeStub(id: string, available: boolean): VideoPlugin {

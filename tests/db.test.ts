@@ -1,23 +1,22 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { memory_store } from './memory_store.ts'
 
-const { store, clear } = memory_store()
-vi.mock('../src/db/client', () => ({ db: () => store }))
+const { clear } = memory_store()
 
 const {
   getSettings, saveSettings, getSubscriptions, isSubscribed, subscribe, unsubscribe,
   recordWatch, getHistory, getWatchedVideoIds, removeFromHistory, clearHistory,
-} = await import('../src/db/index')
+} = await import('../src/web/db/index')
 
 // ─── Settings tests ───────────────────────────────────────────────────────────
 
 describe('settings db', () => {
-  beforeEach(() => clear())
+  beforeEach(async () => { await clear() })
 
   it('returns default settings on first read', async () => {
     const s = await getSettings()
     expect(s.theme).toBe('system')
-    expect(s.privacyMode).toBe(true)
+    expect(s.startupPage).toBe('subscriptions')
   })
 
   it('saves and retrieves theme preference', async () => {
@@ -27,11 +26,11 @@ describe('settings db', () => {
 
   it('partial save does not overwrite unrelated fields', async () => {
     await saveSettings({ theme: 'dark' })
-    await saveSettings({ defaultQuality: '720p' })
+    await saveSettings({ watchedVideoStyle: 'dim' })
     const s = await getSettings()
     expect(s.theme).toBe('dark')
-    expect(s.defaultQuality).toBe('720p')
-    expect(s.privacyMode).toBe(true)
+    expect(s.watchedVideoStyle).toBe('dim')
+    expect(s.startupPage).toBe('subscriptions')
   })
 
   it('save is idempotent — updates existing doc without conflict', async () => {
@@ -44,7 +43,7 @@ describe('settings db', () => {
 // ─── Subscription tests ───────────────────────────────────────────────────────
 
 describe('subscriptions db', () => {
-  beforeEach(() => clear())
+  beforeEach(async () => { await clear() })
 
   it('returns empty list when no subscriptions', async () => {
     expect(await getSubscriptions()).toEqual([])
@@ -100,7 +99,7 @@ describe('subscriptions db', () => {
 // ─── Watch History tests ──────────────────────────────────────────────────────
 
 describe('watch history db', () => {
-  beforeEach(() => clear())
+  beforeEach(async () => { await clear() })
 
   const rec = (videoId: string, title = 'Title') =>
     recordWatch(videoId, title, 'UC1', 'Chan', '', 120)

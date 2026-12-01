@@ -1,0 +1,41 @@
+// Starts the page on whichever host it runs: the desktop app, the phone app or a browser. The video source plugins
+// start first, since pages ask for the active source as they mount.
+
+import './app.css'
+import 'shaka-player/dist/controls.css'
+import { render_app } from '@x-tech-laboratories/x-app/app/web/app_page'
+
+import { app } from '../app'
+import { use_chrome } from './components/Layout/Layout'
+import { getSettings } from './db/index'
+import { pages } from './pages'
+import { stream_settings } from './pages/Settings/Settings'
+import { pluginManager, startPlugins } from './plugins/manager'
+import { startRefresher } from './services/refresher'
+import { load_sign_in } from './utils/youtube_sign_in'
+
+await startPlugins().catch((error: unknown) => console.error('Could not start the plugins', error))
+
+await render_app({
+  app,
+  pages,
+  general_settings: stream_settings,
+  default_page_setting: 'stream.startup_page',
+  use_chrome,
+})
+
+// The YouTube client signs in with this device's cookie, and the saved source is in use, falling back to any that works.
+void load_sign_in().catch(() => undefined)
+getSettings()
+  .then(settings => {
+    try {
+      pluginManager.setActive(settings.activePlugin)
+    } catch {
+      pluginManager.autoSelect().catch(() => {})
+    }
+  })
+  .catch(() => pluginManager.autoSelect().catch(() => {}))
+
+// Keeps cached channel and video details warm. Starts after a delay and works in small batches, so it never competes
+// with what the user is actually loading.
+startRefresher()

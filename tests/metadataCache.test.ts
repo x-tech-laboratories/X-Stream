@@ -1,14 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { memory_store } from './memory_store.ts'
 
-const { store: db, clear } = memory_store()
-vi.mock('../src/db/client', () => ({ db: () => db }))
+const { cache: db, clear } = memory_store()
 
 const {
   getMetadata, setMetadata, getOrFetchMetadata, getStaleMetadata,
   getUncachedIds, recordMetadataFailure, getMetadataStats, isFresh,
   MAX_FAILURES, METADATA_TTL_MS, METADATA_VERSION,
-} = await import('../src/db/metadata')
+} = await import('../src/web/db/metadata')
 
 async function reset() {
   clear()

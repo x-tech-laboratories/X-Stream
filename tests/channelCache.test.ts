@@ -1,11 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { memory_store } from './memory_store.ts'
 
-const { store: db, clear } = memory_store()
-vi.mock('../src/db/client', () => ({ db: () => db }))
+const { cache: db, clear } = memory_store()
 
-const { getStaleChannelIds, setCachedChannelVideos, stripInlinedThumbnails, CHANNEL_CACHE_TTL_MS } =
-  await import('../src/db/index')
+const { getStaleChannelIds, setCachedChannelVideos, CHANNEL_CACHE_TTL_MS } =
+  await import('../src/web/db/index')
 
 async function reset() {
   clear()
@@ -51,50 +50,3 @@ describe('getStaleChannelIds', () => {
   })
 })
 
-describe('stripInlinedThumbnails', () => {
-  beforeEach(reset)
-
-  const BLOB = 'data:image/jpeg;base64,AAAA'
-
-  it('replaces inlined history thumbnails with URLs', async () => {
-    await db.put({
-      _id: 'history-abc', type: 'history', videoId: 'abc', title: 'T',
-      channelId: 'c', channelName: 'C', thumbnail: BLOB, duration: 1,
-      watchedAt: new Date().toISOString(), watchCount: 1,
-    })
-
-    expect(await stripInlinedThumbnails()).toBe(1)
-    const doc = await db.get<{ thumbnail: string }>('history-abc')
-    expect(doc.thumbnail).toBe('https://i.ytimg.com/vi/abc/hqdefault.jpg')
-  })
-
-  it('replaces inlined thumbnails inside channel caches', async () => {
-    await setCachedChannelVideos('ch1', [
-      { videoId: 'v1', title: 'A', channelId: 'ch1', channelName: 'C', thumbnail: BLOB, duration: 1 },
-      { videoId: 'v2', title: 'B', channelId: 'ch1', channelName: 'C', thumbnail: 'https://ok/x.jpg', duration: 1 },
-    ])
-
-    expect(await stripInlinedThumbnails()).toBe(1)
-    const doc = await db.get<{ videos: Array<{ thumbnail: string }> }>('channelcache-ch1')
-    expect(doc.videos[0].thumbnail).toBe('https://i.ytimg.com/vi/v1/hqdefault.jpg')
-    // An already-clean URL is left untouched.
-    expect(doc.videos[1].thumbnail).toBe('https://ok/x.jpg')
-  })
-
-  it('is a no-op when nothing is inlined', async () => {
-    await setCachedChannelVideos('ch1', [
-      { videoId: 'v1', title: 'A', channelId: 'ch1', channelName: 'C', thumbnail: 'https://ok/x.jpg', duration: 1 },
-    ])
-    expect(await stripInlinedThumbnails()).toBe(0)
-  })
-
-  it('is safe to run twice', async () => {
-    await db.put({
-      _id: 'history-abc', type: 'history', videoId: 'abc', title: 'T',
-      channelId: 'c', channelName: 'C', thumbnail: BLOB, duration: 1,
-      watchedAt: new Date().toISOString(), watchCount: 1,
-    })
-    expect(await stripInlinedThumbnails()).toBe(1)
-    expect(await stripInlinedThumbnails()).toBe(0)
-  })
-})
