@@ -8,7 +8,7 @@ import { set_page_api } from '@x-tech-laboratories/x-app/app/web/page'
 import type { PageApi } from '@x-tech-laboratories/x-app/app/protocol'
 
 import { stream_settings } from '../src/web/pages/Settings/Settings'
-import { read_sign_in } from '../src/web/utils/youtube_sign_in'
+import { load_sign_in, read_sign_in, save_sign_in } from '../src/web/utils/youtube_sign_in'
 import { api } from '../src/web/db/index'
 import { memory_store } from './memory_store'
 
@@ -48,6 +48,18 @@ describe('Settings', () => {
     expect(read_sign_in()).toBe('')
   })
 
+  it("moves an older version's cookie to this device once, unless this device has its own", async () => {
+    const take_old_youtube_cookie = vi.fn(async () => 'SID=old')
+    set_page_api({ host: 'desktop', calls: { take_old_youtube_cookie } as unknown as PageApi['calls'], device: null, backups: null, on_change: () => () => undefined })
+
+    await load_sign_in()
+    expect(read_sign_in()).toBe('SID=old')
+
+    save_sign_in('SID=mine')
+    await load_sign_in()
+    expect(read_sign_in()).toBe('SID=mine')
+  })
+
   it('offers the FreeTube import only where this computer reads FreeTube', () => {
     memory_store()
     const { sections } = show()
@@ -77,6 +89,25 @@ describe('Settings', () => {
     expect(await screen.findByText(/Import complete/)).toHaveTextContent('1 history entry')
     expect((await api().list_watches()).total).toBe(1)
     expect(await api().list_subscriptions()).toEqual([])
+  })
+
+  it('says when reading FreeTube fails and lets the import be tried again or cancelled', async () => {
+    memory_store()
+    const read_freetube_folder = vi.fn()
+      .mockRejectedValueOnce(new Error('FreeTube data is unreadable'))
+      .mockResolvedValueOnce({ subscriptions: [], history: [] })
+    const tables = { freetube: { find_freetube_folders: vi.fn(async () => ['/home/me/.config/FreeTube']), read_freetube_folder } }
+    set_page_api({ host: 'desktop', calls: {} as PageApi['calls'], device: null, backups: null, tables, on_change: () => () => undefined })
+    show()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Find FreeTube Data' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('FreeTube data is unreadable')
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Find FreeTube Data' }))
+    expect(await screen.findByRole('checkbox', { name: /Subscriptions/ })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('button', { name: 'Find FreeTube Data' })).toBeInTheDocument()
   })
 
   it('says when FreeTube is not on this computer', async () => {
