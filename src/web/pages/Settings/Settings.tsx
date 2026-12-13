@@ -6,15 +6,14 @@ import { useState } from 'react'
 import type { PageSettingsProps } from '@x-tech-laboratories/x-app/app/web/app_page'
 import { host_table } from '@x-tech-laboratories/x-app/app/web/page'
 import { Badge } from '@x-tech-laboratories/x-app/web/react/badges'
-import { Segmented } from '@x-tech-laboratories/x-app/web/react/controls'
-import { SettingRow, type SettingsSection } from '@x-tech-laboratories/x-app/web/react/layout'
+import type { SettingsSection } from '@x-tech-laboratories/x-app/web/react/layout'
 import { PluginSettings } from '@x-tech-laboratories/x-app/web/react/plugins'
+import { SettingRows } from '@x-tech-laboratories/x-app/web/react/setting_rows'
 import type { FreetubeData } from '../../../shared/library/types'
 import type { FreetubeMethods } from '../../../shared/this_computer'
-import type { StartupPage, WatchedStyle } from '../../../shared/settings'
+import { stream_settings as stream_specs } from '../../../shared/settings'
 import { api, subscribe } from '../../db/index'
 import { pluginManager } from '../../plugins/manager'
-import { STARTUP_PAGES } from '../../types'
 import { downloadAvatar } from '../../utils/avatar'
 import { read_sign_in, save_sign_in } from '../../utils/youtube_sign_in'
 import './Settings.css'
@@ -183,33 +182,12 @@ function FreetubeImport({ freetube }: { freetube: { [Name in keyof FreetubeMetho
 // ============================================================================
 
 export function stream_settings({ settings, set_setting }: PageSettingsProps): SettingsSection[] {
-  const watched = (settings['stream.watched_style'] ?? 'normal') as WatchedStyle
-  const startup = (settings['stream.startup_page'] ?? 'subscriptions') as StartupPage
   const freetube = host_table<FreetubeMethods>('freetube')
   return [
     {
       id: 'lists',
       heading: 'Lists',
-      content: (
-        <>
-          <SettingRow label="Previously watched" hint="How videos you have already watched show in lists.">
-            <Segmented<WatchedStyle>
-              label="Previously watched"
-              choices={[{ value: 'normal', label: 'Normal' }, { value: 'dim', label: 'Dim' }, { value: 'hide', label: 'Hide' }]}
-              value={watched}
-              on_change={style => void set_setting('stream.watched_style', style)}
-            />
-          </SettingRow>
-          <SettingRow label="Startup Page">
-            <Segmented<StartupPage>
-              label="Startup Page"
-              choices={STARTUP_PAGES.map(page => ({ value: page.value, label: page.label }))}
-              value={startup}
-              on_change={page => void set_setting('stream.startup_page', page)}
-            />
-          </SettingRow>
-        </>
-      ),
+      content: <SettingRows specs={stream_specs} keys={['stream.watched_style', 'stream.startup_page']} settings={settings} set_setting={set_setting} />,
     },
     {
       id: 'youtube-account',

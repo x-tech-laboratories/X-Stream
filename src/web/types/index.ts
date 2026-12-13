@@ -162,12 +162,6 @@ export interface MetadataCache<T = unknown> {
 /** Pages that can be chosen as the launch destination. */
 export type StartupPage = 'subscriptions' | 'channels' | 'history'
 
-export const STARTUP_PAGES: ReadonlyArray<{ value: StartupPage; label: string }> = [
-  { value: 'subscriptions', label: 'Subscriptions' },
-  { value: 'channels', label: 'Channels' },
-  { value: 'history', label: 'History' },
-]
-
 export interface UserSettings {
   theme: 'light' | 'dark' | 'system'
   activePlugin: string

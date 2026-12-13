@@ -2,7 +2,7 @@
 
 // ── Imports ──────────────────────────────────────────────────────────────────
 
-import { settings_of, type SettingSpec } from "@x-tech-laboratories/x-app/settings";
+import { settings_of, shown, type SettingSpec } from "@x-tech-laboratories/x-app/settings";
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 
@@ -29,8 +29,23 @@ export const stream_defaults = {
 // synced, exported or shown to other programs, since it signs in to YouTube.
 export const old_cookie_key = "youtube.cookie";
 
+// How Settings shows the plain rows, drawn by X-App's SettingRows.
+const rows = {
+  "stream.watched_style": shown(
+    "Previously watched",
+    { kind: "segmented", choices: [{ value: "normal", label: "Normal" }, { value: "dim", label: "Dim" }, { value: "hide", label: "Hide" }] },
+    "How videos you have already watched show in lists.",
+  ),
+  "stream.startup_page": shown("Startup Page", {
+    kind: "segmented",
+    choices: [{ value: "subscriptions", label: "Subscriptions" }, { value: "channels", label: "Channels" }, { value: "history", label: "History" }],
+  }),
+};
+
 export const stream_settings: Record<string, SettingSpec> = {
   ...settings_of(stream_defaults),
+  "stream.watched_style": { default: stream_defaults["stream.watched_style"], ...rows["stream.watched_style"] },
+  "stream.startup_page": { default: stream_defaults["stream.startup_page"], ...rows["stream.startup_page"] },
   [old_cookie_key]: { local: true, user_only: true, hide: () => null },
 };
 
