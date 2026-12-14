@@ -40,7 +40,7 @@ keeping them, and the search page clears them.
 Settings → Import from FreeTube brings in FreeTube's subscriptions, watch history with where each video was left,
 playlists, searches and profiles (as channel groups) from FreeTube's folder on the same computer.
 
-Every change to a playlist of your own is kept: History on the playlist goes back to an earlier version, and Changes on
+Every change to a playlist of your own is kept: History on the playlist goes back to an earlier version, and Playlist history on
 the Playlists page brings back a deleted playlist. Older versions go after 90 days, which Settings → History changes.
 
 The page reaches YouTube through whichever host it runs on, since a browser's rules block it: the desktop app's main
