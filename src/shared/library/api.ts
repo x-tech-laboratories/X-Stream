@@ -108,6 +108,7 @@ export const library_api = {
   },
   list_watched_video_ids: { description: "Lists the ids of every video the user watched.", params: [] },
   list_watched_channel_ids: { description: "Lists the ids of every channel the user watched a video of.", params: [] },
+  list_watch_counts: { description: "Lists how many videos of each channel the user watched, by channel id.", params: [] },
   record_watch: { description: "Notes that the user watched a video now, counting another watch if they had before.", params: [{ name: "video", schema: watch_input }] },
   set_watch_thumbnail: { description: "Changes a watched video's thumbnail.", params: [{ name: "video_id", schema: video_id }, { name: "thumbnail", schema: text("The thumbnail's address.") }] },
   set_watch_progress: {

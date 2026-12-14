@@ -45,6 +45,7 @@ describe('watches', () => {
     expect(calls.list_watches(1, 0)).toMatchObject({ total: 2, entries: [{ video_id: 'v1' }] })
     expect(calls.list_watched_video_ids().sort()).toEqual(['v1', 'v2'])
     expect(calls.list_watched_channel_ids().sort()).toEqual(['UC1', 'UC2'])
+    expect(calls.list_watch_counts()).toEqual({ UC1: 1, UC2: 1 })
 
     calls.set_watch_thumbnail('v2', 'https://example.com/t.jpg')
     calls.remove_watch('v1')

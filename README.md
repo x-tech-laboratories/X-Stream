@@ -34,6 +34,10 @@ the first time this version opens it.
 Copies of YouTube's channel and video details are kept by each device's page and never synced or backed up, since they
 are fetched again. The YouTube session cookie, which unlocks 720p and up, stays on the device it was pasted on.
 
+The Channels page shows how much of each channel you have watched: Unwatched while none of its videos are in your
+watch history, Watched some, and All watched once as many are as YouTube counts on the channel, read from the channel's
+details only for channels you have watched something of. The Watched column's filter narrows the list to one of them.
+
 Past searches are a log: they have no history of their own and no export beside the backups. Settings → Lists stops
 keeping them, and the search page clears them.
 

@@ -136,6 +136,11 @@ export async function getHistoryPage(limit: number, offset = 0): Promise<History
   return { entries: page.entries.map(entry_of), total: page.total }
 }
 
+// How many of each channel's videos the user watched, by channel id.
+export async function getWatchCounts(): Promise<Map<string, number>> {
+  return new Map(Object.entries(await api().list_watch_counts()))
+}
+
 export async function getWatchedChannelIds(): Promise<Set<string>> {
   return new Set(await api().list_watched_channel_ids())
 }
