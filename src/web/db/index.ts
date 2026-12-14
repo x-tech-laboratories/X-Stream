@@ -160,6 +160,25 @@ export async function clearHistory(): Promise<void> {
   await api().clear_watches()
 }
 
+// ─── Searches ─────────────────────────────────────────────────────────────────
+
+// What was searched for, newest first; a prefix keeps the ones starting with it.
+export async function getSearches(limit = 50, prefix = ''): Promise<string[]> {
+  return (await api().list_searches(limit, prefix)).map(search => search.query)
+}
+
+export async function recordSearch(query: string): Promise<void> {
+  await api().record_search(query)
+}
+
+export async function removeSearch(query: string): Promise<void> {
+  await api().remove_search(query)
+}
+
+export async function clearSearches(): Promise<void> {
+  await api().clear_searches()
+}
+
 // ─── Channel Video Cache ──────────────────────────────────────────────────────
 // Stale-while-revalidate: pages read the cache on mount for instant display, then write fresh data back after the
 // network fetch completes.

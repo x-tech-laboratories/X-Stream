@@ -5,7 +5,7 @@ import Subscriptions from '../src/web/pages/Channels'
 import Watch from '../src/web/pages/Watch'
 import Search from '../src/web/pages/Search'
 import Channel from '../src/web/pages/Channel'
-import { isSubscribed, subscribe, unsubscribe, getSubscriptions } from '../src/web/db/index'
+import { isSubscribed, subscribe, unsubscribe, getSubscriptions, getSearches, recordSearch, removeSearch } from '../src/web/db/index'
 
 // ─── Shared mocks ─────────────────────────────────────────────────────────────
 
@@ -97,7 +97,12 @@ vi.mock('../src/web/db/index', () => ({
   subscribe: vi.fn().mockResolvedValue(undefined),
   unsubscribe: vi.fn().mockResolvedValue(undefined),
   getSubscriptions: vi.fn().mockResolvedValue([]),
-  recordWatch: vi.fn().mockResolvedValue(undefined),
+  recordWatch: vi.fn().mockResolvedValue(0),
+  saveWatchProgress: vi.fn().mockResolvedValue(undefined),
+  getSearches: vi.fn().mockResolvedValue([]),
+  recordSearch: vi.fn().mockResolvedValue(undefined),
+  removeSearch: vi.fn().mockResolvedValue(undefined),
+  clearSearches: vi.fn().mockResolvedValue(undefined),
   getHistory: vi.fn().mockResolvedValue([]),
   getWatchedVideoIds: vi.fn().mockResolvedValue(new Set()),
   getWatchedChannelIds: vi.fn().mockResolvedValue(new Set()),
@@ -129,11 +134,26 @@ describe('Search page', () => {
     )
   }
 
-  it('shows hint when no query is provided', () => {
+  it('shows hint when no query is provided and nothing was searched', async () => {
     render(
       <Search query="" />
     )
-    expect(screen.getByText(/enter a search term/i)).toBeInTheDocument()
+    expect(await screen.findByText(/enter a search term/i)).toBeInTheDocument()
+  })
+
+  it('lists recent searches, each leading to its results and each forgettable', async () => {
+    vi.mocked(getSearches).mockResolvedValueOnce(['cats', 'dogs'])
+    render(<Search query="" />)
+
+    expect(await screen.findByRole('link', { name: 'dogs' })).toHaveAttribute('href', '#/search/dogs')
+    await userEvent.click(screen.getByRole('button', { name: 'Forget cats' }))
+    expect(vi.mocked(removeSearch)).toHaveBeenCalledWith('cats')
+  })
+
+  it('records the search it opens', async () => {
+    renderSearch('cool video')
+    await screen.findByText('Cool Video')
+    expect(vi.mocked(recordSearch)).toHaveBeenCalledWith('cool video')
   })
 
   it('shows loading state while searching', async () => {

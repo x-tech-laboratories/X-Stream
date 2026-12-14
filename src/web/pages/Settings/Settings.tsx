@@ -187,7 +187,7 @@ export function stream_settings({ settings, set_setting }: PageSettingsProps): S
     {
       id: 'lists',
       heading: 'Lists',
-      content: <SettingRows specs={stream_specs} keys={['stream.watched_style', 'stream.startup_page']} settings={settings} set_setting={set_setting} />,
+      content: <SettingRows specs={stream_specs} keys={['stream.watched_style', 'stream.startup_page', 'stream.resume_playback', 'stream.remember_searches']} settings={settings} set_setting={set_setting} />,
     },
     {
       id: 'youtube-account',
