@@ -8,3 +8,7 @@ result-*
 dev-data/
 coverage/
 android/
+
+# A dev run's LevelDB store and local data exports
+/x-stream/
+/WizeStreamData-*.zip
