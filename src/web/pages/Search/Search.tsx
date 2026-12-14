@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Chip, Chips } from '@x-tech-laboratories/x-app/web/react/badges'
 import { Tabs } from '@x-tech-laboratories/x-app/web/react/layout'
 import { MediaGrid, MediaTile } from '@x-tech-laboratories/x-app/web/react/media'
 import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
+import { link } from '@x-tech-laboratories/x-app/web/router'
 import { pluginManager } from '../../plugins/manager'
-import { getSettings, getWatchedVideoIds } from '../../db/index'
-import { history_watch } from '../../db/watches'
+import { clearSearches, getSettings, getSearches, getWatchedVideoIds, recordSearch, removeSearch } from '../../db/index'
+import { history_watch, searches_watch } from '../../db/watches'
 import { formatViews } from '../../utils/format'
 import ChannelCard from '../../components/ChannelCard'
 import PageLayout from '../../components/PageLayout'
@@ -83,6 +85,31 @@ function ChannelResults({ query }: { query: string }) {
 }
 
 // ============================================================================
+// Recent searches
+// ============================================================================
+
+function RecentSearches() {
+  const searches = use_resource(() => getSearches(), [], { watch: searches_watch })
+  const empty = <Empty title="Nothing searched yet." hint="Enter a search term or paste a YouTube URL in the bar above." />
+
+  return (
+    <Loaded resource={searches} lines={2}>
+      {found => found.length === 0 ? empty : (
+        <PageLayout title="Recent searches" actions={<button type="button" onClick={() => void clearSearches()}>Clear</button>}>
+          <Chips>
+            {found.map(query => (
+              <Chip key={query} on_remove={() => void removeSearch(query)} remove_label={`Forget ${query}`}>
+                <a href={link(['search', query])}>{query}</a>
+              </Chip>
+            ))}
+          </Chips>
+        </PageLayout>
+      )}
+    </Loaded>
+  )
+}
+
+// ============================================================================
 // Search
 // ============================================================================
 
@@ -90,8 +117,9 @@ export default function Search({ query }: { query: string }) {
   const [tab, setTab] = useState<SearchTab>('videos')
 
   useEffect(() => setTab('videos'), [query])
+  useEffect(() => { if (query) recordSearch(query).catch(() => {}) }, [query])
 
-  if (!query) return <Empty title="Nothing searched yet." hint="Enter a search term or paste a YouTube URL in the bar above." />
+  if (!query) return <RecentSearches />
 
   return (
     <PageLayout

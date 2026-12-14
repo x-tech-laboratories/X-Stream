@@ -1,11 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Subscriptions from '../src/web/pages/Channels'
 import Watch from '../src/web/pages/Watch'
 import Search from '../src/web/pages/Search'
 import Channel from '../src/web/pages/Channel'
-import { isSubscribed, subscribe, unsubscribe, getSubscriptions } from '../src/web/db/index'
+import { TopbarSearch } from '../src/web/components/Layout/Layout'
+import { isSubscribed, subscribe, unsubscribe, getSubscriptions, getSearches, recordSearch, removeSearch, getGroups, createGroup, setChannelGroups, saveSettings } from '../src/web/db/index'
 
 // ─── Shared mocks ─────────────────────────────────────────────────────────────
 
@@ -97,7 +98,15 @@ vi.mock('../src/web/db/index', () => ({
   subscribe: vi.fn().mockResolvedValue(undefined),
   unsubscribe: vi.fn().mockResolvedValue(undefined),
   getSubscriptions: vi.fn().mockResolvedValue([]),
-  recordWatch: vi.fn().mockResolvedValue(undefined),
+  recordWatch: vi.fn().mockResolvedValue(0),
+  saveWatchProgress: vi.fn().mockResolvedValue(undefined),
+  getSearches: vi.fn().mockResolvedValue([]),
+  getGroups: vi.fn().mockResolvedValue([]),
+  createGroup: vi.fn(async (name: string) => ({ id: `id-${name}`, name, created_at: '', channel_ids: [] })),
+  setChannelGroups: vi.fn().mockResolvedValue(undefined),
+  recordSearch: vi.fn().mockResolvedValue(undefined),
+  removeSearch: vi.fn().mockResolvedValue(undefined),
+  clearSearches: vi.fn().mockResolvedValue(undefined),
   getHistory: vi.fn().mockResolvedValue([]),
   getWatchedVideoIds: vi.fn().mockResolvedValue(new Set()),
   getWatchedChannelIds: vi.fn().mockResolvedValue(new Set()),
@@ -129,11 +138,26 @@ describe('Search page', () => {
     )
   }
 
-  it('shows hint when no query is provided', () => {
+  it('shows hint when no query is provided and nothing was searched', async () => {
     render(
       <Search query="" />
     )
-    expect(screen.getByText(/enter a search term/i)).toBeInTheDocument()
+    expect(await screen.findByText(/enter a search term/i)).toBeInTheDocument()
+  })
+
+  it('lists recent searches, each leading to its results and each forgettable', async () => {
+    vi.mocked(getSearches).mockResolvedValueOnce(['cats', 'dogs'])
+    render(<Search query="" />)
+
+    expect(await screen.findByRole('link', { name: 'dogs' })).toHaveAttribute('href', '#/search/dogs')
+    await userEvent.click(screen.getByRole('button', { name: 'Forget cats' }))
+    expect(vi.mocked(removeSearch)).toHaveBeenCalledWith('cats')
+  })
+
+  it('records the search it opens', async () => {
+    renderSearch('cool video')
+    await screen.findByText('Cool Video')
+    expect(vi.mocked(recordSearch)).toHaveBeenCalledWith('cool video')
   })
 
   it('shows loading state while searching', async () => {
@@ -166,6 +190,24 @@ describe('Search page', () => {
     vi.mocked(pluginManager.getActive().search).mockRejectedValueOnce(new Error('Network error'))
     renderSearch('failing query')
     expect(await screen.findByText(/network error/i)).toBeInTheDocument()
+  })
+})
+
+// ─── Top bar search ───────────────────────────────────────────────────────────
+
+describe('Top bar search', () => {
+  it('offers past searches starting with what is typed, and searches one taken', async () => {
+    vi.mocked(getSearches).mockImplementation(async (_limit, prefix = '') => ['cats', 'cat videos', 'dogs'].filter(query => query.startsWith(prefix)))
+    render(<TopbarSearch />)
+    const field = screen.getByRole('searchbox', { name: 'Search or paste a YouTube URL…' })
+
+    fireEvent.change(field, { target: { value: 'cat' } })
+    fireEvent.focus(field)
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2))
+    expect(vi.mocked(getSearches)).toHaveBeenLastCalledWith(8, 'cat')
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'cat videos' }))
+    expect(location.hash).toBe('#/search/cat%20videos')
+    vi.mocked(getSearches).mockReset().mockResolvedValue([])
   })
 })
 
@@ -257,6 +299,22 @@ describe('Subscriptions page', () => {
     expect(mockUnsubscribe).toHaveBeenCalledWith('UC1')
     expect(screen.queryByText('Cool Channel')).not.toBeInTheDocument()
   })
+  it('narrows the channels to the group chosen, and keeps the choice on this device', async () => {
+    mockGetSubscriptions.mockResolvedValueOnce([
+      { _id: 'sub-UC1', type: 'subscription', channelId: 'UC1', channelName: 'Cool Channel', subscribedAt: '2024-01-01T00:00:00Z' },
+      { _id: 'sub-UC2', type: 'subscription', channelId: 'UC2', channelName: 'Another Channel', subscribedAt: '2024-01-02T00:00:00Z' },
+    ])
+    vi.mocked(getGroups).mockResolvedValue([{ id: 'g1', name: 'Music', created_at: '', channel_ids: ['UC2'] }])
+    render(<Subscriptions />, { wrapper })
+    expect(await screen.findByText('Cool Channel')).toBeInTheDocument()
+
+    await userEvent.selectOptions(await screen.findByLabelText('Channel group'), 'g1')
+
+    expect(screen.queryByText('Cool Channel')).not.toBeInTheDocument()
+    expect(screen.getByText('Another Channel')).toBeInTheDocument()
+    expect(vi.mocked(saveSettings)).toHaveBeenCalledWith({ activeGroup: 'g1' })
+    vi.mocked(getGroups).mockResolvedValue([])
+  })
 })
 
 // ─── Channel ──────────────────────────────────────────────────────────────────
@@ -279,6 +337,18 @@ describe('Channel page', () => {
     renderChannel('UCuAXFkgsw1L7xaCfnd5JJOw')
     expect(await screen.findByText('Rick Astley')).toBeInTheDocument()
     expect(screen.getByText('4M subscribers')).toBeInTheDocument()
+  })
+
+  it("puts a subscribed channel in groups from its page, making a new one by name", async () => {
+    mockIsSubscribed.mockResolvedValueOnce(true)
+    renderChannel('UCuAXFkgsw1L7xaCfnd5JJOw')
+    const field = await screen.findByRole('combobox', { name: 'Groups for Rick Astley' })
+
+    await userEvent.type(field, 'Music')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(vi.mocked(createGroup)).toHaveBeenCalledWith('Music')
+    expect(vi.mocked(setChannelGroups)).toHaveBeenCalledWith('UCuAXFkgsw1L7xaCfnd5JJOw', ['id-Music'])
   })
 
   it('shows Subscribe button when not subscribed', async () => {

@@ -4,7 +4,7 @@
 import { calls } from '@x-tech-laboratories/x-app/app/web/page'
 
 import type { StreamMethods } from '../../app'
-import type { Subscription as StoredSubscription, WatchedVideo } from '../../shared/library/types'
+import type { ChannelGroup, Subscription as StoredSubscription, WatchedVideo } from '../../shared/library/types'
 import { stream_defaults } from '../../shared/settings'
 import { cache } from './cache'
 import type { UserSettings, Subscription, WatchHistoryEntry, CachedVideo, ChannelVideoCache } from '../types'
@@ -27,6 +27,9 @@ const setting_keys = {
   channelPageHideWatched: 'stream.channel_page_hide_watched',
   activePlugin: 'stream.active_plugin',
   playlistHistoryDays: 'history_days',
+  resumePlayback: 'stream.resume_playback',
+  rememberSearches: 'stream.remember_searches',
+  activeGroup: 'stream.active_group',
 } as const satisfies Record<keyof UserSettings, string>
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -39,6 +42,9 @@ const DEFAULT_SETTINGS: UserSettings = {
   channelPageHideWatched: stream_defaults['stream.channel_page_hide_watched'],
   activePlugin: stream_defaults['stream.active_plugin'],
   playlistHistoryDays: 90,
+  resumePlayback: stream_defaults['stream.resume_playback'],
+  rememberSearches: stream_defaults['stream.remember_searches'],
+  activeGroup: stream_defaults['stream.active_group'],
 }
 
 export async function getSettings(): Promise<UserSettings> {
@@ -97,8 +103,10 @@ const entry_of = (watch: WatchedVideo): WatchHistoryEntry => ({
   duration: watch.duration,
   watchedAt: watch.watched_at,
   watchCount: watch.watch_count,
+  progress: watch.progress,
 })
 
+// Gives back where the video was left last time, kept through this watch.
 export async function recordWatch(
   videoId: string,
   title: string,
@@ -106,8 +114,8 @@ export async function recordWatch(
   channelName: string,
   thumbnail: string,
   duration: number,
-): Promise<void> {
-  await api().record_watch({ video_id: videoId, title, channel_id: channelId, channel_name: channelName, thumbnail, duration })
+): Promise<number> {
+  return (await api().record_watch({ video_id: videoId, title, channel_id: channelId, channel_name: channelName, thumbnail, duration })).progress
 }
 
 // Every watched video, newest first.
@@ -140,12 +148,58 @@ export async function removeFromHistory(videoId: string): Promise<void> {
   await api().remove_watch(videoId)
 }
 
+export async function saveWatchProgress(videoId: string, seconds: number): Promise<void> {
+  await api().set_watch_progress(videoId, seconds)
+}
+
 export async function updateHistoryThumbnail(videoId: string, thumbnail: string): Promise<void> {
   await api().set_watch_thumbnail(videoId, thumbnail)
 }
 
 export async function clearHistory(): Promise<void> {
   await api().clear_watches()
+}
+
+// ─── Channel groups ───────────────────────────────────────────────────────────
+
+export async function getGroups(): Promise<ChannelGroup[]> {
+  return api().list_groups()
+}
+
+// A name already in use, ignoring case, gives that group back.
+export async function createGroup(name: string): Promise<ChannelGroup> {
+  return api().create_group(name)
+}
+
+export async function renameGroup(id: string, name: string): Promise<void> {
+  await api().rename_group(id, name)
+}
+
+export async function deleteGroup(id: string): Promise<void> {
+  await api().delete_group(id)
+}
+
+export async function setChannelGroups(channelId: string, groupIds: string[]): Promise<void> {
+  await api().set_channel_groups(channelId, groupIds)
+}
+
+// ─── Searches ─────────────────────────────────────────────────────────────────
+
+// What was searched for, newest first; a prefix keeps the ones starting with it.
+export async function getSearches(limit = 50, prefix = ''): Promise<string[]> {
+  return (await api().list_searches(limit, prefix)).map(search => search.query)
+}
+
+export async function recordSearch(query: string): Promise<void> {
+  await api().record_search(query)
+}
+
+export async function removeSearch(query: string): Promise<void> {
+  await api().remove_search(query)
+}
+
+export async function clearSearches(): Promise<void> {
+  await api().clear_searches()
 }
 
 // ─── Channel Video Cache ──────────────────────────────────────────────────────

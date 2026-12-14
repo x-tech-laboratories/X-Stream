@@ -45,7 +45,7 @@ const watch_input: JsonSchema = {
 
 const freetube_data: JsonSchema = {
   type: "object",
-  description: "FreeTube's subscriptions and watch history, as the desktop app reads them from FreeTube's folder.",
+  description: "FreeTube's subscriptions, watch history, playlists, searches and profiles, as the desktop app reads them from FreeTube's folder.",
   required: ["subscriptions", "history"],
   properties: {
     subscriptions: { type: "array", items: { type: "object", properties: { id: channel_id, name: text("The channel's name."), thumbnail: text("Its avatar's address.") } } },
@@ -61,11 +61,28 @@ const freetube_data: JsonSchema = {
           thumbnail: text("The thumbnail's address."),
           duration: { type: "number" },
           watchedAt: text("When FreeTube saw it watched, an ISO time."),
+          progress: { type: "number", description: "Seconds into the video where FreeTube left it." },
         },
       },
     },
+    playlists: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: text("FreeTube's id for the playlist."),
+          title: text("Its title."),
+          description: { type: ["string", "null"], description: "Its description." },
+          videos: { type: "array", items: playlist_video },
+        },
+      },
+    },
+    searches: { type: "array", items: { type: "object", properties: { query: text("What was searched for."), searchedAt: text("When, an ISO time.") } } },
+    groups: { type: "array", items: { type: "object", properties: { name: text("The profile's name."), channel_ids: { type: "array", items: channel_id } } } },
   },
 };
+
+const import_kinds = ["subscriptions", "history", "playlists", "searches", "groups"] as const;
 
 // ── Calls ────────────────────────────────────────────────────────────────────
 
@@ -93,6 +110,10 @@ export const library_api = {
   list_watched_channel_ids: { description: "Lists the ids of every channel the user watched a video of.", params: [] },
   record_watch: { description: "Notes that the user watched a video now, counting another watch if they had before.", params: [{ name: "video", schema: watch_input }] },
   set_watch_thumbnail: { description: "Changes a watched video's thumbnail.", params: [{ name: "video_id", schema: video_id }, { name: "thumbnail", schema: text("The thumbnail's address.") }] },
+  set_watch_progress: {
+    description: "Keeps how far into a watched video the user got, so it resumes there; 0 starts it from the start.",
+    params: [{ name: "video_id", schema: video_id }, { name: "seconds", schema: { type: "number", minimum: 0, description: "Seconds into the video." } }],
+  },
   remove_watch: { description: "Takes one video out of the watch history.", params: [{ name: "video_id", schema: video_id }] },
   clear_watches: { description: "Empties the watch history.", params: [] },
 
@@ -141,10 +162,14 @@ export const library_api = {
   remove_saved_playlist: { description: "Forgets a saved YouTube playlist.", params: [{ name: "playlist_id", schema: youtube_playlist_id }] },
 
   import_freetube: {
-    description: "Brings in FreeTube's subscriptions, watch history or both. Gives back how many of each came in.",
+    description: "Brings in FreeTube's subscriptions, watch history, playlists, searches and profiles as channel groups. Gives back how many of each came in.",
     params: [
       { name: "data", schema: freetube_data },
-      { name: "choice", schema: { type: "object", properties: { subscriptions: { type: "boolean" }, history: { type: "boolean" } }, description: "Which to bring in; both unless given." }, optional: true },
+      {
+        name: "choice",
+        schema: { type: "object", properties: Object.fromEntries(import_kinds.map((kind) => [kind, { type: "boolean" }])), description: "Which kinds to bring in, each true to bring it; every kind unless given." },
+        optional: true,
+      },
     ],
   },
 };

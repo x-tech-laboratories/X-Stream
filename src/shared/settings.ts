@@ -23,6 +23,12 @@ export const stream_defaults = {
   "stream.channel_page_hide_watched": false,
   // The video source plugin in use.
   "stream.active_plugin": "youtubejs",
+  // Whether a video starts where the user left it.
+  "stream.resume_playback": true,
+  // Whether searches are kept for the search page and the search box.
+  "stream.remember_searches": true,
+  // The channel group the feed, the channels page and the sidebar show on this device; empty for every channel.
+  "stream.active_group": "",
 };
 
 // The YouTube session cookie an older version kept in its settings, waiting for this device's page to take it; never
@@ -36,6 +42,8 @@ const rows = {
     { kind: "segmented", choices: [{ value: "normal", label: "Normal" }, { value: "dim", label: "Dim" }, { value: "hide", label: "Hide" }] },
     "How videos you have already watched show in lists.",
   ),
+  "stream.resume_playback": shown("Resume videos", { kind: "switch" }, "Start a video where you left it, on any device."),
+  "stream.remember_searches": shown("Remember searches", { kind: "switch" }, "Keep what you search for, to search it again from the search page."),
   "stream.startup_page": shown("Startup Page", {
     kind: "segmented",
     choices: [{ value: "subscriptions", label: "Subscriptions" }, { value: "channels", label: "Channels" }, { value: "history", label: "History" }],
@@ -46,6 +54,9 @@ export const stream_settings: Record<string, SettingSpec> = {
   ...settings_of(stream_defaults),
   "stream.watched_style": { default: stream_defaults["stream.watched_style"], ...rows["stream.watched_style"] },
   "stream.startup_page": { default: stream_defaults["stream.startup_page"], ...rows["stream.startup_page"] },
+  "stream.resume_playback": { default: stream_defaults["stream.resume_playback"], ...rows["stream.resume_playback"] },
+  "stream.remember_searches": { default: stream_defaults["stream.remember_searches"], ...rows["stream.remember_searches"] },
+  "stream.active_group": { default: stream_defaults["stream.active_group"], local: true },
   [old_cookie_key]: { local: true, user_only: true, hide: () => null },
 };
 

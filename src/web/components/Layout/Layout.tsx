@@ -1,5 +1,5 @@
 // What X-Stream shows around its pages: the subscribed channels under the sidebar's rows, and the search in the top bar,
-// which opens a pasted video or channel link and searches for anything else.
+// which opens a pasted video or channel link, searches for anything else and offers past searches.
 
 import { useEffect } from 'react'
 import type { AppChrome } from '@x-tech-laboratories/x-app/app/web/app_page'
@@ -8,11 +8,12 @@ import { Avatar } from '@x-tech-laboratories/x-app/web/react/media'
 import { use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { link } from '@x-tech-laboratories/x-app/web/router'
 import { parseVideoId, parseChannelUrl } from '../../utils/youtube'
-import { getSubscriptions, subscribe } from '../../db/index'
+import { getSearches, getSubscriptions, subscribe } from '../../db/index'
 import { subscriptions_watch } from '../../db/watches'
 import { downloadAvatar } from '../../utils/avatar'
 import { getChannelInfoCached } from '../../services/metadata'
 import { can_reach_youtube } from '../../utils/youtube_fetch'
+import { use_active_group } from '../GroupChoice'
 import type { Subscription } from '../../types'
 
 // ============================================================================
@@ -42,7 +43,8 @@ function go(parts: string[]): void {
   location.hash = link(parts)
 }
 
-// A pasted or typed video or channel link opens it; anything else searches.
+// A pasted or typed video or channel link opens it; anything else searches. Past searches starting with what's typed
+// list under the field.
 export function TopbarSearch() {
   function submit(input: string) {
     const trimmed = input.trim()
@@ -61,7 +63,7 @@ export function TopbarSearch() {
     return true
   }
 
-  return <SearchBox label="Search or paste a YouTube URL…" value="" on_submit={submit} on_paste={paste} submit_label="Search" clear_on_submit />
+  return <SearchBox label="Search or paste a YouTube URL…" value="" on_submit={submit} on_paste={paste} submit_label="Search" clear_on_submit suggestions={text => getSearches(8, text)} />
 }
 
 // ============================================================================
@@ -94,6 +96,7 @@ function use_avatar_refresh(): void {
 
 export function use_chrome(): AppChrome {
   const subscriptions = use_resource(getSubscriptions, [], { watch: subscriptions_watch })
+  const group = use_active_group()
   use_avatar_refresh()
-  return { sidebar: <Channels subscriptions={subscriptions.data ?? []} />, tools: <TopbarSearch /> }
+  return { sidebar: <Channels subscriptions={(subscriptions.data ?? []).filter(sub => group.shows(sub.channelId))} />, tools: <TopbarSearch /> }
 }

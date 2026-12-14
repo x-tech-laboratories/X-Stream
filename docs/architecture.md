@@ -14,7 +14,8 @@ The drawing's source is `docs/diagrams/system.drawio`; export it to `system.png`
 src/
   app.ts               the define_app every part runs from
   shared/              runs on the server, in the daemon and in the phone's page
-    library/           subscriptions, watches, own and saved playlists: tables, calls, their specs, the playlists' history
+    library/           subscriptions, channel groups, watches, searches, own and saved playlists: tables, calls, their
+                       specs, the playlists' history
     legacy.ts          moves a database an older version laid out as documents into the tables, once
     settings.ts        X-Stream's settings beside the base's
     youtube.ts         the YouTube hosts the page reaches and the headers YouTube insists on
@@ -38,10 +39,13 @@ tests/                 one *.test.ts per behaviour
 ## Data
 
 The user's own things are synced tables: `library_subscriptions` (by channel, its avatar kept inline since every page's
-sidebar shows it), `library_watches` (one row per video, counting watches), `library_playlists` (the user's own, their
+sidebar shows it), `library_groups` with `library_group_channels` (one row per channel in a group, so two devices' additions both stay;
+only subscribed channels count), `library_watches` (one row per video, counting watches, with the position it was left
+at), `library_searches` (one row per query, newest first, kept while `stream.remember_searches` is on), `library_playlists` (the user's own, their
 videos in order as JSON) and `library_saved_playlists` (copies of YouTube playlists the user follows). Every change to
 one of the user's own playlists is kept by X-App's item history, so any version can be restored and a deleted playlist
-brought back; Changes on the Playlists page lists them. Settings are X-App's, with X-Stream's under `stream.`.
+brought back; Changes on the Playlists page lists them. Settings are X-App's, with X-Stream's under `stream.`; `stream.active_group`, the group this device shows, is this
+device's own. The specs behind groups, searches, resuming and the FreeTube import are in `docs/specs/`.
 
 Copies of YouTube's data, such as a channel's videos and its details, are kept in the page's own IndexedDB
 (`src/web/db/cache.ts`): they never sync or go into a backup, since YouTube hands them out again, and every host keeps
@@ -69,10 +73,12 @@ token by running YouTube's script in the page, and the adapter sends each segmen
 `src/web/main.tsx` starts the video source plugins, then X-App's `render_app`, which draws the sign-in or Connections,
 the shell and Settings, and routes by the URL's hash: Subscriptions, Channels, Playlists and History in the sidebar, and
 `#/watch/<id>`, `#/channel/<id>`, `#/search/<query>`, `#/playlist/<id>` (`#/playlist/yt/<id>` for a saved YouTube
-playlist) and `#/changes` from links. The page an empty route opens is the setting `stream.startup_page`. The top bar's
+playlist) and `#/changes` from links. The page an empty route opens is the setting `stream.startup_page`, and `#/search` with no query lists past searches. The top bar's
 search opens a pasted video or channel link and searches for anything else; the subscribed channels sit under the
-sidebar's rows. Settings holds X-Stream's own sections under General: how watched videos show, the startup page, the
-YouTube cookie, the FreeTube import where this computer's daemon reads FreeTube's data, and the video sources.
+sidebar's rows, narrowed with the Subscriptions and Channels pages to the channel group chosen there. The watch page
+starts a video where it was left and saves the playhead as it plays (`src/web/services/resume.ts`). Settings holds
+X-Stream's own sections under General: how watched videos show, the startup page, resuming and remembering searches,
+the channel groups, the YouTube cookie, the FreeTube import where this computer's daemon reads FreeTube's data, and the video sources.
 
 ## Packaging
 

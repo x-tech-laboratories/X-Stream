@@ -8,7 +8,7 @@ import type { PageApi } from '@x-tech-laboratories/x-app/app/protocol'
 import { app } from '../src/app.ts'
 import { memory_cache, set_cache, type CacheStore } from '../src/web/db/cache.ts'
 
-const tables = ['library_subscriptions', 'library_watches', 'library_playlists', 'library_saved_playlists', 'playlist_history_versions', 'playlist_history_versions_pending', 'settings']
+const tables = ['library_subscriptions', 'library_watches', 'library_playlists', 'library_saved_playlists', 'library_searches', 'library_groups', 'library_group_channels', 'playlist_history_versions', 'playlist_history_versions_pending', 'settings']
 
 export function memory_store(): { database: DatabaseSync, cache: CacheStore, clear: () => Promise<void> } {
   const database = new DatabaseSync(':memory:')

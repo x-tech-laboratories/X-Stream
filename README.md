@@ -7,7 +7,8 @@
 A free, open source, privacy-respecting YouTube client.
 
 X-Stream lets you browse and watch YouTube without being tracked by Google: search, channels, playback up to 4K, and
-your own subscriptions, watch history and playlists, with no Google account. It runs on X-App's base app: in a browser
+your own subscriptions sorted into groups, watch history that resumes where you left off, playlists and past searches,
+with no Google account. It runs on X-App's base app: in a browser
 against your own server, as a desktop app with its own copy, and as an Android app with its own copy, all kept alike
 through your server.
 
@@ -23,7 +24,8 @@ Each push to main is released on GitHub with the APK, the AppImage and the Flatp
 
 ## Your data
 
-Subscriptions, playlists, watch history and settings are kept in `x-stream.db`: on the server where its config says, and
+Subscriptions and their groups, playlists, watch history with how far into each video you got, past searches and
+settings are kept in `x-stream.db`: on the server where its config says, and
 in the desktop app's profile folder (`~/.config/x-stream` on Linux). Settings → Sync pairs devices, and every device
 keeps a full copy. The database is backed up once a day, keeping the last 14; Settings → Backups backs up by hand and
 restores a backup, backing up the current data first. A database from an earlier X-Stream is backed up and moved over
@@ -31,6 +33,12 @@ the first time this version opens it.
 
 Copies of YouTube's channel and video details are kept by each device's page and never synced or backed up, since they
 are fetched again. The YouTube session cookie, which unlocks 720p and up, stays on the device it was pasted on.
+
+Past searches are a log: they have no history of their own and no export beside the backups. Settings → Lists stops
+keeping them, and the search page clears them.
+
+Settings → Import from FreeTube brings in FreeTube's subscriptions, watch history with where each video was left,
+playlists, searches and profiles (as channel groups) from FreeTube's folder on the same computer.
 
 Every change to a playlist of your own is kept: History on the playlist goes back to an earlier version, and Changes on
 the Playlists page brings back a deleted playlist. Older versions go after 90 days, which Settings → History changes.

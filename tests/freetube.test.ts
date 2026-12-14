@@ -46,19 +46,63 @@ describe('FreeTube import', () => {
     const now = new Date('2026-11-07T12:00:00.000Z')
     const folder = data_folder({
       'history.db': [
-        JSON.stringify({ videoId: 'abc', title: 'A', authorId: 'UC1', author: 'One', lengthSeconds: 61, timeWatched: 1_609_459_200_000 }),
+        JSON.stringify({ videoId: 'abc', title: 'A', authorId: 'UC1', author: 'One', lengthSeconds: 61, timeWatched: 1_609_459_200_000, watchProgress: 12.5 }),
         JSON.stringify({ id: 'def', videoThumbnails: [{ url: 'https://i.ytimg.com/x.jpg' }] }),
         JSON.stringify({ title: 'no id' }),
       ].join('\n'),
     })
 
     expect(freetube_read_data(folder, now).history).toEqual([
-      { videoId: 'abc', title: 'A', channelId: 'UC1', channelName: 'One', thumbnail: 'https://i.ytimg.com/vi/abc/hqdefault.jpg', duration: 61, watchedAt: '2021-01-01T00:00:00.000Z' },
+      { videoId: 'abc', title: 'A', channelId: 'UC1', channelName: 'One', thumbnail: 'https://i.ytimg.com/vi/abc/hqdefault.jpg', duration: 61, watchedAt: '2021-01-01T00:00:00.000Z', progress: 12.5 },
       { videoId: 'def', title: '', channelId: '', channelName: '', thumbnail: 'https://i.ytimg.com/x.jpg', duration: 0, watchedAt: '2026-11-07T12:00:00.000Z' },
     ])
   })
 
+  it('reads playlists in order with each video once, skipping unnamed ones', () => {
+    const folder = data_folder({
+      'playlists.db': [
+        JSON.stringify({ _id: 'p1', playlistName: 'Mix', description: 'Songs', videos: [
+          { videoId: 'b', title: 'B', author: 'Two', authorId: 'UC2', lengthSeconds: 90 },
+          { videoId: 'a', title: 'A' },
+          { videoId: 'b', title: 'B again' },
+          { title: 'no id' },
+        ] }),
+        JSON.stringify({ _id: 'p2', playlistName: '', videos: [] }),
+      ].join('\n'),
+    })
+
+    expect(freetube_read_data(folder).playlists).toEqual([{
+      id: 'p1',
+      title: 'Mix',
+      description: 'Songs',
+      videos: [
+        { videoId: 'b', title: 'B', channelId: 'UC2', channelName: 'Two', thumbnail: 'https://i.ytimg.com/vi/b/hqdefault.jpg', duration: 90 },
+        { videoId: 'a', title: 'A', channelId: '', channelName: '', thumbnail: 'https://i.ytimg.com/vi/a/hqdefault.jpg', duration: 0 },
+      ],
+    }])
+  })
+
+  it('reads searches and every profile but the one holding all channels', () => {
+    const now = new Date('2026-11-07T12:00:00.000Z')
+    const folder = data_folder({
+      'search-history.db': [
+        JSON.stringify({ _id: ' cats ', lastUpdatedAt: 1_609_459_200_000 }),
+        JSON.stringify({ _id: 'dogs' }),
+        JSON.stringify({ _id: '  ' }),
+      ].join('\n'),
+      'profiles.db': [
+        JSON.stringify({ _id: 'allChannels', name: 'All Channels', subscriptions: [{ id: 'UC1' }, { id: 'UC2' }] }),
+        JSON.stringify({ _id: 'x', name: 'Music', subscriptions: [{ id: 'UC2' }, { name: 'no id' }] }),
+        JSON.stringify({ _id: 'y', name: ' ', subscriptions: [{ id: 'UC1' }] }),
+      ].join('\n'),
+    })
+
+    const data = freetube_read_data(folder, now)
+    expect(data.searches).toEqual([{ query: 'cats', searchedAt: '2021-01-01T00:00:00.000Z' }, { query: 'dogs', searchedAt: '2026-11-07T12:00:00.000Z' }])
+    expect(data.groups).toEqual([{ name: 'Music', channel_ids: ['UC2'] }])
+  })
+
   it('reads nothing from a folder without FreeTube files', () => {
-    expect(freetube_read_data(data_folder({}))).toEqual({ subscriptions: [], history: [] })
+    expect(freetube_read_data(data_folder({}))).toEqual({ subscriptions: [], history: [], playlists: [], searches: [], groups: [] })
   })
 })

@@ -7,6 +7,7 @@ import { history_watch } from '../../db/watches'
 import { refreshChannelVideos } from '../../services/videoCache'
 import PageLayout from '../../components/PageLayout'
 import VideoCard from '../../components/VideoCard'
+import GroupChoice, { use_active_group } from '../../components/GroupChoice'
 import type { Subscription } from '../../types'
 import type { SearchResult } from '../../plugins/types'
 
@@ -35,6 +36,7 @@ export default function Subscriptions() {
   const watchedStyle = watched.data?.style ?? 'normal'
   const hideWatched = hideChoice ?? watched.data?.hide ?? false
   const sortMode = sortChoice ?? watched.data?.sort ?? 'channel'
+  const group = use_active_group()
 
   useEffect(() => {
     let cancelled = false
@@ -92,8 +94,9 @@ export default function Subscriptions() {
 
   const shouldHide = hideWatched || watchedStyle === 'hide'
 
-  const doneSections = sections.filter((s): s is Extract<Section, { status: 'done' }> => s.status === 'done')
-  const loadingCount = sections.filter(s => s.status === 'loading').length
+  const shownSections = sections.filter(s => group.shows(s.channel.channelId))
+  const doneSections = shownSections.filter((s): s is Extract<Section, { status: 'done' }> => s.status === 'done')
+  const loadingCount = shownSections.filter(s => s.status === 'loading').length
 
   const allVideos = sortMode === 'date'
     ? doneSections
@@ -112,6 +115,7 @@ export default function Subscriptions() {
       title="Subscriptions"
       actions={
         <>
+          <GroupChoice group={group} />
           <Segmented<SortMode>
             label="Order"
             choices={[{ value: 'channel', label: 'By channel' }, { value: 'date', label: 'By date' }]}
@@ -139,7 +143,7 @@ export default function Subscriptions() {
         <>
           {loadingCount > 0 && (
             <p className="muted" aria-live="polite">
-              Loading {loadingCount} of {sections.length} channel{sections.length !== 1 ? 's' : ''}…
+              Loading {loadingCount} of {shownSections.length} channel{shownSections.length !== 1 ? 's' : ''}…
             </p>
           )}
           {allVideos.length === 0 && loadingCount === 0 ? (
@@ -165,7 +169,7 @@ export default function Subscriptions() {
         </>
       )}
 
-      {sortMode === 'channel' && sections.map(section => {
+      {sortMode === 'channel' && shownSections.map(section => {
         const videos = section.status === 'done'
           ? (shouldHide ? section.videos.filter(v => !watchedIds.has(v.videoId)) : section.videos)
           : []

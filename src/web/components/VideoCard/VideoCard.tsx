@@ -1,6 +1,7 @@
 import { format_clock } from '@x-tech-laboratories/x-app/durations'
 import { MediaTile } from '@x-tech-laboratories/x-app/web/react/media'
 import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
+import { ProgressBar } from '@x-tech-laboratories/x-app/web/react/progress'
 import type { MenuItem } from '@x-tech-laboratories/x-app/web/react/menus'
 import { Age } from '@x-tech-laboratories/x-app/web/react/time'
 import { toast } from '@x-tech-laboratories/x-app/web/react/toasts'
@@ -24,6 +25,8 @@ interface VideoCardProps {
   // Already written by YouTube, such as "1.4M views" and "2 weeks ago".
   viewCountText?: string
   publishedText?: string
+  // Seconds into the video where it was left, shown as a bar under the lines.
+  progress?: number
   onRemove?: () => void
   removeLabel?: string
   // Called once the video is marked watched, so lists can refresh.
@@ -47,7 +50,7 @@ export function video_length(seconds?: number): string | undefined {
 export default function VideoCard({
   videoId, title, thumbnail, duration,
   channelId, channelName,
-  dimmed, meta, viewCount, publishedAt, viewCountText, publishedText,
+  dimmed, meta, viewCount, publishedAt, viewCountText, publishedText, progress,
   onRemove, removeLabel, onMarkWatched,
 }: VideoCardProps) {
   const views = viewCountText ?? (viewCount !== undefined ? formatViews(viewCount) : undefined)
@@ -87,6 +90,9 @@ export default function VideoCard({
       lines={[
         channelId && channelName && <a href={`#/channel/${encodeURIComponent(channelId)}`}>{channelName}</a>,
         meta ?? ((views || uploaded) && <>{views}{views && uploaded && ' · '}{uploaded}</>),
+        progress !== undefined && progress > 0 && duration
+          ? <ProgressBar value={Math.min(progress, duration)} max={duration} label={`Watched ${video_length(Math.round(progress))} of ${video_length(duration)}`} />
+          : null,
       ]}
       actions={<>
         <MenuButton label={`Options for ${title}`} items={menu_items} />

@@ -8,7 +8,13 @@ interface SabrPlayerProps {
   title: string
   /** Reports a getter for the playhead, for timed share links. */
   onReady?: (getCurrentTime: () => number) => void
+  /** Seconds to start at; 0 starts at the start. */
+  startAt?: number
+  /** Reports the playhead as it plays, on pause, on seeking, at the end and when the player goes. */
+  onProgress?: (seconds: number, moment: PlayMoment) => void
 }
+
+export type PlayMoment = 'tick' | 'pause' | 'seek' | 'end' | 'leave'
 
 /**
  * Plays a video over SABR — YouTube's current streaming protocol — using
@@ -22,16 +28,39 @@ interface SabrPlayerProps {
  * Everything is loaded lazily: shaka, googlevideo and BotGuard together are
  * large, and only the watch page needs them.
  */
-export default function SabrPlayer({ videoId, title, onReady }: SabrPlayerProps) {
+export default function SabrPlayer({ videoId, title, onReady, startAt = 0, onProgress }: SabrPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const cleanupRef = useRef<(() => void) | null>(null)
   const [phase, setPhase] = useState<string | null>('Loading…')
   const [error, setError] = useState<string | null>(null)
+  const report = useRef(onProgress)
+  report.current = onProgress
 
   useEffect(() => {
     onReady?.(() => videoRef.current?.currentTime ?? 0)
   }, [onReady])
+
+  // The playhead goes out on each of the video's own events, and once more as the player goes.
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    // Nothing goes out before playback starts, so a page left while loading keeps the position it had.
+    let started = false
+    const send = (moment: PlayMoment) => { if (started) report.current?.(video.currentTime, moment) }
+    const listeners: [string, () => void][] = [
+      ['playing', () => { started = true }],
+      ['timeupdate', () => send('tick')],
+      ['pause', () => { if (!video.ended) send('pause') }],
+      ['seeked', () => send('seek')],
+      ['ended', () => send('end')],
+    ]
+    for (const [event, listener] of listeners) video.addEventListener(event, listener)
+    return () => {
+      send(video.ended ? 'end' : 'leave')
+      for (const [event, listener] of listeners) video.removeEventListener(event, listener)
+    }
+  }, [videoId])
 
   useEffect(() => {
     if (!videoId) return
@@ -109,7 +138,7 @@ export default function SabrPlayer({ videoId, title, onReady }: SabrPlayerProps)
         })
         if (cancelled) return
 
-        await player.load(`data:application/dash+xml;base64,${btoa(unescape(encodeURIComponent(manifest)))}`)
+        await player.load(`data:application/dash+xml;base64,${btoa(unescape(encodeURIComponent(manifest)))}`, startAt > 0 ? startAt : null)
         if (cancelled) return
         setPhase(null)
 

@@ -1,18 +1,22 @@
-// X-Stream's own sections under General in Settings: how lists show, the page it opens on, this device's YouTube
-// cookie, the FreeTube import where this computer's daemon reads FreeTube's data, and the video source plugins. The
-// theme, backups and how long the history reaches back are the base's.
+// X-Stream's own sections under General in Settings: how lists show, the page it opens on, resuming and remembering
+// searches, the channel groups, this device's YouTube cookie, the FreeTube import where this computer's daemon reads
+// FreeTube's data, and the video source plugins. The theme, backups and how long the history reaches back are the base's.
 
 import { useState } from 'react'
 import type { PageSettingsProps } from '@x-tech-laboratories/x-app/app/web/app_page'
 import { host_table } from '@x-tech-laboratories/x-app/app/web/page'
 import { Badge } from '@x-tech-laboratories/x-app/web/react/badges'
+import { CommitInput } from '@x-tech-laboratories/x-app/web/react/controls'
+import { confirm_dialog } from '@x-tech-laboratories/x-app/web/react/dialog'
+import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import type { SettingsSection } from '@x-tech-laboratories/x-app/web/react/layout'
 import { PluginSettings } from '@x-tech-laboratories/x-app/web/react/plugins'
 import { SettingRows } from '@x-tech-laboratories/x-app/web/react/setting_rows'
-import type { FreetubeData } from '../../../shared/library/types'
+import type { FreetubeData, ImportChoice, ImportCounts } from '../../../shared/library/types'
 import type { FreetubeMethods } from '../../../shared/this_computer'
 import { stream_settings as stream_specs } from '../../../shared/settings'
-import { api, subscribe } from '../../db/index'
+import { api, createGroup, deleteGroup, getGroups, renameGroup, subscribe } from '../../db/index'
+import { groups_watch } from '../../db/watches'
 import { pluginManager } from '../../plugins/manager'
 import { downloadAvatar } from '../../utils/avatar'
 import { read_sign_in, save_sign_in } from '../../utils/youtube_sign_in'
@@ -68,8 +72,27 @@ type ImportPhase =
   | { status: 'not-found' }
   | { status: 'preview'; dir: string; data: FreetubeData }
   | { status: 'importing' }
-  | { status: 'done'; subs: number; hist: number }
+  | { status: 'done'; counts: ImportCounts }
   | { status: 'error'; message: string }
+
+type ImportKind = keyof ImportCounts
+
+// Each kind FreeTube keeps, with how it is named in the list and in the summary.
+const import_kinds: { kind: ImportKind; label: string; one: string; many: string }[] = [
+  { kind: 'subscriptions', label: 'Subscriptions', one: 'subscription', many: 'subscriptions' },
+  { kind: 'history', label: 'Watch history', one: 'history entry', many: 'history entries' },
+  { kind: 'playlists', label: 'Playlists', one: 'playlist', many: 'playlists' },
+  { kind: 'searches', label: 'Search history', one: 'search', many: 'searches' },
+  { kind: 'groups', label: 'Profiles, as channel groups', one: 'channel group', many: 'channel groups' },
+]
+
+const found_count = (data: FreetubeData, kind: ImportKind): number => (data[kind] ?? []).length
+
+// What came in, such as "3 subscriptions, 1 playlist".
+function import_summary(counts: ImportCounts): string {
+  const parts = import_kinds.filter(each => counts[each.kind] > 0).map(each => `${counts[each.kind]} ${counts[each.kind] === 1 ? each.one : each.many}`)
+  return parts.length > 0 ? parts.join(', ') : 'nothing to import'
+}
 
 // Fetches each imported channel's avatar in the background, one at a time with a pause between.
 function fetch_avatars(subscriptions: FreetubeData['subscriptions']): void {
@@ -93,8 +116,7 @@ function fetch_avatars(subscriptions: FreetubeData['subscriptions']): void {
 
 function FreetubeImport({ freetube }: { freetube: { [Name in keyof FreetubeMethods]: (...args: Parameters<FreetubeMethods[Name]>) => Promise<ReturnType<FreetubeMethods[Name]>> } }) {
   const [importState, setImportState] = useState<ImportPhase>({ status: 'idle' })
-  const [importSubs, setImportSubs] = useState(true)
-  const [importHist, setImportHist] = useState(true)
+  const [choice, setChoice] = useState<Required<ImportChoice>>({ subscriptions: true, history: true, playlists: true, searches: true, groups: true })
 
   async function handleScan() {
     setImportState({ status: 'scanning' })
@@ -111,15 +133,20 @@ function FreetubeImport({ freetube }: { freetube: { [Name in keyof FreetubeMetho
   async function handleImport() {
     if (importState.status !== 'preview') return
     const { data } = importState
+    // A kind FreeTube has none of is left out, whatever its box says.
+    const chosen = Object.fromEntries(import_kinds.map(({ kind }) => [kind, choice[kind] && found_count(data, kind) > 0])) as Required<ImportChoice>
     setImportState({ status: 'importing' })
     try {
-      const counts = await api().import_freetube(data, { subscriptions: importSubs, history: importHist })
-      setImportState({ status: 'done', subs: counts.subscriptions, hist: counts.history })
-      if (importSubs && data.subscriptions.length > 0) fetch_avatars(data.subscriptions)
+      const counts = await api().import_freetube(data, chosen)
+      setImportState({ status: 'done', counts })
+      if (chosen.subscriptions) fetch_avatars(data.subscriptions)
     } catch (e) {
       setImportState({ status: 'error', message: (e as Error).message })
     }
   }
+
+  const preview = importState.status === 'preview' ? importState.data : null
+  const any_chosen = preview !== null && import_kinds.some(({ kind }) => choice[kind] && found_count(preview, kind) > 0)
 
   return (
     <div className="stack tight">
@@ -134,19 +161,22 @@ function FreetubeImport({ freetube }: { freetube: { [Name in keyof FreetubeMetho
 
       {importState.status === 'scanning' && <p className="muted">Searching for FreeTube data…</p>}
 
-      {importState.status === 'preview' && (
+      {importState.status === 'preview' && preview && (
         <>
           <code className="path">{importState.dir}</code>
-          <label className="check">
-            <input type="checkbox" checked={importSubs} disabled={!importState.data.subscriptions.length} onChange={e => setImportSubs(e.target.checked)} />
-            Subscriptions <Badge>{importState.data.subscriptions.length}</Badge>
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={importHist} disabled={!importState.data.history.length} onChange={e => setImportHist(e.target.checked)} />
-            Watch history <Badge>{importState.data.history.length}</Badge>
-          </label>
+          {import_kinds.map(({ kind, label }) => (
+            <label key={kind} className="check">
+              <input
+                type="checkbox"
+                checked={choice[kind] && found_count(preview, kind) > 0}
+                disabled={found_count(preview, kind) === 0}
+                onChange={e => setChoice(before => ({ ...before, [kind]: e.target.checked }))}
+              />
+              {label} <Badge>{found_count(preview, kind)}</Badge>
+            </label>
+          ))}
           <div className="toolbar">
-            <button type="button" className="accent solid" onClick={handleImport} disabled={!importSubs && !importHist}>Import</button>
+            <button type="button" className="accent solid" onClick={handleImport} disabled={!any_chosen}>Import</button>
             <button type="button" onClick={() => setImportState({ status: 'idle' })}>Cancel</button>
           </div>
         </>
@@ -156,13 +186,7 @@ function FreetubeImport({ freetube }: { freetube: { [Name in keyof FreetubeMetho
 
       {importState.status === 'done' && (
         <>
-          <p className="tone-good">
-            Import complete —
-            {importState.subs > 0 && ` ${importState.subs} subscription${importState.subs !== 1 ? 's' : ''}`}
-            {importState.subs > 0 && importState.hist > 0 && ','}
-            {importState.hist > 0 && ` ${importState.hist} history entr${importState.hist !== 1 ? 'ies' : 'y'}`}
-            {importState.subs === 0 && importState.hist === 0 && ' nothing to import'}
-          </p>
+          <p className="tone-good">Import complete — {import_summary(importState.counts)}</p>
           <div><button type="button" onClick={() => setImportState({ status: 'idle' })}>Import again</button></div>
         </>
       )}
@@ -178,6 +202,62 @@ function FreetubeImport({ freetube }: { freetube: { [Name in keyof FreetubeMetho
 }
 
 // ============================================================================
+// Channel groups
+// ============================================================================
+
+function ChannelGroupsEditor() {
+  const groups = use_resource(getGroups, [], { watch: groups_watch })
+  const [draft, setDraft] = useState('')
+
+  async function add() {
+    const name = draft.trim()
+    if (!name) return
+    await createGroup(name)
+    setDraft('')
+  }
+
+  return (
+    <div className="stack tight">
+      <Loaded resource={groups} lines={2}>
+        {found => found.length === 0
+          ? <Empty title="No channel groups yet." hint="Make one here, or from a subscribed channel's page." />
+          : (
+            <ul className="stack tight" aria-label="Channel groups">
+              {found.map(group => (
+                <li key={group.id} className="toolbar">
+                  <CommitInput
+                    aria-label={`Name of ${group.name}`}
+                    value={group.name}
+                    on_commit={event => { const name = event.currentTarget.value.trim(); if (name && name !== group.name) void renameGroup(group.id, name) }}
+                  />
+                  <Badge title={`${group.channel_ids.length} channels`}>{group.channel_ids.length}</Badge>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => confirm_dialog({
+                      title: 'Delete channel group',
+                      message: `Delete ${group.name}? Its channels stay subscribed.`,
+                      confirm_label: 'Delete group',
+                      danger: true,
+                      run: () => deleteGroup(group.id),
+                    })}
+                  >
+                    Delete
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+      </Loaded>
+      <form className="toolbar" onSubmit={event => { event.preventDefault(); void add() }}>
+        <input type="text" aria-label="New group name" placeholder="New group…" value={draft} onChange={event => setDraft(event.target.value)} />
+        <button type="submit" disabled={!draft.trim()}>Add group</button>
+      </form>
+    </div>
+  )
+}
+
+// ============================================================================
 // Sections
 // ============================================================================
 
@@ -187,7 +267,7 @@ export function stream_settings({ settings, set_setting }: PageSettingsProps): S
     {
       id: 'lists',
       heading: 'Lists',
-      content: <SettingRows specs={stream_specs} keys={['stream.watched_style', 'stream.startup_page']} settings={settings} set_setting={set_setting} />,
+      content: <SettingRows specs={stream_specs} keys={['stream.watched_style', 'stream.startup_page', 'stream.resume_playback', 'stream.remember_searches']} settings={settings} set_setting={set_setting} />,
     },
     {
       id: 'youtube-account',
@@ -199,6 +279,7 @@ export function stream_settings({ settings, set_setting }: PageSettingsProps): S
       </>,
       content: <CookieEditor />,
     },
+    { id: 'channel-groups', heading: 'Channel groups', hint: 'Sort your subscriptions into groups, and choose one on the Subscriptions and Channels pages.', content: <ChannelGroupsEditor /> },
     ...(freetube ? [{ id: 'freetube', heading: 'Import from FreeTube', hint: "Reads FreeTube's data on this computer.", content: <FreetubeImport freetube={freetube as never} /> }] : []),
     { id: 'plugins', heading: 'Video sources', content: <PluginSettings host={pluginManager.host} heading={null} /> },
   ]
