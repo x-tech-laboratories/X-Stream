@@ -58,7 +58,7 @@ export default function Playlist({ playlistId, subscribed = false }: { playlistI
   function remove_playlist(is_personal: boolean, title: string) {
     confirm_dialog({
       title: is_personal ? 'Delete playlist' : 'Unsubscribe from playlist',
-      message: is_personal ? `Delete "${title}"? It can be brought back from Changes on the Playlists page.` : `Stop following "${title}" and drop its stored copy?`,
+      message: is_personal ? `Delete "${title}"? It can be brought back from Playlist history on the Playlists page.` : `Stop following "${title}" and drop its stored copy?`,
       confirm_label: is_personal ? 'Delete' : 'Unsubscribe',
       danger: true,
       run: async () => {

@@ -44,7 +44,7 @@ only subscribed channels count), `library_watches` (one row per video, counting 
 at), `library_searches` (one row per query, newest first, kept while `stream.remember_searches` is on), `library_playlists` (the user's own, their
 videos in order as JSON) and `library_saved_playlists` (copies of YouTube playlists the user follows). Every change to
 one of the user's own playlists is kept by X-App's item history, so any version can be restored and a deleted playlist
-brought back; Changes on the Playlists page lists them. Settings are X-App's, with X-Stream's under `stream.`; `stream.active_group`, the group this device shows, is this
+brought back; Playlist history on the Playlists page lists them. Settings are X-App's, with X-Stream's under `stream.`; `stream.active_group`, the group this device shows, is this
 device's own. The specs behind groups, searches, resuming and the FreeTube import are in `docs/specs/`.
 
 Copies of YouTube's data, such as a channel's videos and its details, are kept in the page's own IndexedDB

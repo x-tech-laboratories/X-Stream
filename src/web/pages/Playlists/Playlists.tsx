@@ -1,90 +1,84 @@
-import { useState } from 'react'
-import { MediaGrid, MediaTile } from '@x-tech-laboratories/x-app/web/react/media'
+import { useMemo, useState } from 'react'
+import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
+import { SpecDialog, type FormSpec } from '@x-tech-laboratories/x-app/web/react/spec_form'
 import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
+import { DataTable, type RowGroup, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { getAllPlaylists, createPlaylist } from '../../db/playlists'
 import { playlists_watch } from '../../db/watches'
-import { isPersonalPlaylist } from '../../types'
+import { isPersonalPlaylist, type AnyPlaylist } from '../../types'
 import PageLayout from '../../components/PageLayout'
 
 function video_count(count: number): string {
   return `${count} ${count === 1 ? 'video' : 'videos'}`
 }
 
+const playlist_link = (playlist: AnyPlaylist) =>
+  isPersonalPlaylist(playlist) ? `#/playlist/${playlist.playlistId}` : `#/playlist/yt/${playlist.playlistId}`
+
+const author = (playlist: AnyPlaylist) => ('author' in playlist ? playlist.author : '')
+
+const columns: TableColumn<AnyPlaylist>[] = [
+  { label: 'Title', cell: playlist => playlist.title, text: playlist => playlist.title, sort: playlist => playlist.title.toLowerCase() },
+  { label: 'Videos', cell: playlist => video_count(playlist.videos.length), text: playlist => video_count(playlist.videos.length), sort: playlist => playlist.videos.length },
+  { label: 'Author', cell: author, text: author },
+]
+
+// The new playlist's one field.
+const new_playlist_spec: FormSpec<{ title: string }> = { sections: [{ heading: null, fields: [{ kind: 'text', key: 'title', label: 'Name' }] }] }
+
+const is_view = (value: unknown): value is TableView => value === 'grid' || value === 'table'
+
+// The user's own playlists and the YouTube ones they follow, under their own headings, as tiles or a table.
 export default function Playlists() {
   const playlists = use_resource(getAllPlaylists, [], { watch: playlists_watch })
   const [creating, setCreating] = useState(false)
-  const [newTitle, setNewTitle] = useState('')
+  const [view, setView] = use_pref<TableView>('x-stream-playlists-view', 'grid', is_view)
 
-  async function handleCreate(event: React.FormEvent) {
-    event.preventDefault()
-    const title = newTitle.trim()
-    if (!title) return
-    await createPlaylist(title)
-    setNewTitle('')
-    setCreating(false)
-  }
+  const grid = useMemo(() => ({
+    image: (playlist: AnyPlaylist) => ('thumbnail' in playlist && playlist.thumbnail) || playlist.videos[0]?.thumbnail,
+    href: playlist_link,
+    view,
+    on_view_change: setView,
+  }), [view, setView])
 
   return (
-    <PageLayout
-      title="Playlists"
-      actions={creating ? undefined : <>
-        <a className="button" href="#/changes">Changes</a>
-        <button type="button" className="accent solid" onClick={() => setCreating(true)}>New playlist</button>
-      </>}
-    >
-      {creating && (
-        <form className="toolbar" onSubmit={handleCreate}>
-          <input value={newTitle} onChange={event => setNewTitle(event.target.value)} placeholder="Playlist name" aria-label="Playlist name" autoFocus />
-          <button type="submit" className="accent solid" disabled={!newTitle.trim()}>Create</button>
-          <button type="button" onClick={() => { setCreating(false); setNewTitle('') }}>Cancel</button>
-        </form>
-      )}
-
+    <PageLayout title="Playlists">
       <Loaded resource={playlists} lines={4}>
         {all => {
-          const personal = all.filter(isPersonalPlaylist)
-          const subscribed = all.filter(playlist => !isPersonalPlaylist(playlist))
-          if (all.length === 0 && !creating) {
-            return <Empty title="No playlists yet." hint="Create one above, or subscribe to a playlist from a channel page." />
-          }
+          const groups: RowGroup<AnyPlaylist>[] = [
+            { key: 'personal', label: 'Your playlists', rows: all.filter(isPersonalPlaylist) },
+            { key: 'subscribed', label: 'Subscribed', rows: all.filter(playlist => !isPersonalPlaylist(playlist)) },
+          ].filter(group => group.rows.length > 0)
           return (
             <>
-              {personal.length > 0 && (
-                <section className="stack tight" aria-label="Your playlists">
-                  <h2>Your playlists</h2>
-                  <MediaGrid label="Your playlists">
-                    {personal.map(playlist => (
-                      <MediaTile
-                        key={playlist._id}
-                        title={playlist.title}
-                        href={`#/playlist/${playlist.playlistId}`}
-                        image={playlist.videos[0]?.thumbnail}
-                        lines={[video_count(playlist.videos.length)]}
-                      />
-                    ))}
-                  </MediaGrid>
-                </section>
-              )}
-              {subscribed.length > 0 && (
-                <section className="stack tight" aria-label="Subscribed">
-                  <h2>Subscribed</h2>
-                  <MediaGrid label="Subscribed playlists">
-                    {subscribed.map(playlist => (
-                      <MediaTile
-                        key={playlist._id}
-                        title={playlist.title}
-                        href={`#/playlist/yt/${playlist.playlistId}`}
-                        image={playlist.thumbnail || playlist.videos[0]?.thumbnail}
-                        lines={[video_count(playlist.videos.length), 'author' in playlist ? playlist.author : '']}
-                      />
-                    ))}
-                  </MediaGrid>
-                </section>
-              )}
+              <DataTable
+                caption="Playlists"
+                columns={columns}
+                rows={all}
+                groups={groups}
+                row_key={playlist => (isPersonalPlaylist(playlist) ? 'p:' : 'y:') + playlist.playlistId}
+                search
+                tools={<a className="button" href="#/changes">Playlist history</a>}
+                grid={grid}
+                on_add={() => setCreating(true)}
+                add_label="Add playlist"
+                on_row_click={playlist => { location.hash = playlist_link(playlist) }}
+              />
+              {all.length === 0 && <Empty title="No playlists yet." hint="Add one, or subscribe to a playlist from a channel page." />}
             </>
           )
         }}
       </Loaded>
+      {creating && (
+        <SpecDialog
+          title="New playlist"
+          spec={new_playlist_spec}
+          initial={{ title: '' }}
+          can_save={record => record.title.trim() !== ''}
+          on_save={async record => { await createPlaylist(record.title.trim()); setCreating(false) }}
+          on_cancel={() => setCreating(false)}
+        />
+      )}
     </PageLayout>
   )
 }
