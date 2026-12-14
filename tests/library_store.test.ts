@@ -100,18 +100,131 @@ describe('saved playlists', () => {
   })
 })
 
-describe('FreeTube import', () => {
-  it('brings in what was chosen, each watch at the time FreeTube saw it', () => {
-    const data = {
-      subscriptions: [{ id: 'UC1', name: 'Cool', thumbnail: '' }],
-      history: [{ videoId: 'v1', title: 'One', channelId: 'UC1', channelName: 'Cool', thumbnail: '', duration: 10, watchedAt: '2026-01-02T03:04:05.000Z' }],
-    }
+describe('watch progress', () => {
+  const watch = { video_id: 'v1', title: 'One', channel_id: 'UC1', channel_name: 'Cool', thumbnail: '', duration: 600 }
 
-    expect(calls.import_freetube(data, { subscriptions: false, history: true })).toEqual({ subscriptions: 0, history: 1 })
+  it('keeps a position for a watched video only, in tenths of a second, never below 0', () => {
+    expect(calls.record_watch(watch).progress).toBe(0)
+    calls.set_watch_progress('v1', 123.456)
+    calls.set_watch_progress('v2', 50)
+
+    expect(calls.list_watches().entries).toMatchObject([{ video_id: 'v1', progress: 123.5 }])
+    calls.set_watch_progress('v1', -4)
+    expect(calls.list_watches().entries[0]!.progress).toBe(0)
+  })
+
+  it('keeps the position through another watch', () => {
+    calls.record_watch(watch)
+    calls.set_watch_progress('v1', 90)
+    expect(calls.record_watch(watch)).toMatchObject({ watch_count: 2, progress: 90 })
+  })
+})
+
+describe('searches', () => {
+  it('keeps each search once, newest first, trimmed, counting each, and forgets them', () => {
+    calls.record_search('  cats ')
+    calls.record_search('dogs')
+    calls.record_search('cats')
+    expect(calls.record_search('   ')).toBeNull()
+
+    expect(calls.list_searches().map((each) => [each.query, each.search_count])).toEqual([['cats', 2], ['dogs', 1]])
+    expect(calls.list_searches(1).map((each) => each.query)).toEqual(['cats'])
+
+    calls.remove_search(' cats')
+    expect(calls.list_searches().map((each) => each.query)).toEqual(['dogs'])
+    calls.clear_searches()
+    expect(calls.list_searches()).toEqual([])
+  })
+
+  it('narrows to a prefix, ignoring case, with LIKE wildcards taken as written', () => {
+    for (const query of ['Cats', 'cat videos', 'dogs', '100% cotton', '100 things']) calls.record_search(query)
+
+    expect(calls.list_searches(50, 'CAT').map((each) => each.query).sort()).toEqual(['Cats', 'cat videos'])
+    expect(calls.list_searches(50, '100%').map((each) => each.query)).toEqual(['100% cotton'])
+  })
+
+  it('records nothing while remembering searches is off', () => {
+    calls.set_setting('stream.remember_searches', false)
+    expect(calls.record_search('cats')).toBeNull()
+    expect(calls.list_searches()).toEqual([])
+  })
+})
+
+describe('channel groups', () => {
+  beforeEach(() => {
+    calls.subscribe_channel('UC1', 'Alpha')
+    calls.subscribe_channel('UC2', 'beta')
+  })
+
+  it('makes a group once per name, ignoring case, and renames and deletes it', () => {
+    const music = calls.create_group(' Music ')
+    expect(calls.create_group('music').id).toBe(music.id)
+    expect(() => calls.create_group('  ')).toThrow('A group needs a name.')
+
+    expect(calls.rename_group(music.id, 'Songs')).toMatchObject({ name: 'Songs', channel_ids: [] })
+    calls.set_channel_groups('UC1', [music.id])
+    calls.delete_group(music.id)
+
+    expect(calls.list_groups()).toEqual([])
+    expect(database.prepare('SELECT count(*) AS n FROM library_group_channels').get()).toEqual({ n: 0 })
+  })
+
+  it('puts a channel in exactly the groups given, ignoring groups that do not exist', () => {
+    const music = calls.create_group('Music')
+    const science = calls.create_group('Science')
+    calls.set_channel_groups('UC2', [music.id, science.id, 'missing'])
+    calls.set_channel_groups('UC1', [music.id])
+    calls.set_channel_groups('UC2', [science.id])
+
+    expect(calls.list_groups().map((group) => [group.name, group.channel_ids])).toEqual([['Music', ['UC1']], ['Science', ['UC2']]])
+  })
+
+  it('leaves an unsubscribed channel out until it is subscribed again', () => {
+    const music = calls.create_group('Music')
+    calls.set_channel_groups('UC1', [music.id])
+    calls.unsubscribe_channel('UC1')
+    expect(calls.list_groups()[0]!.channel_ids).toEqual([])
+
+    calls.subscribe_channel('UC1', 'Alpha')
+    expect(calls.list_groups()[0]!.channel_ids).toEqual(['UC1'])
+  })
+})
+
+describe('FreeTube import', () => {
+  const data = {
+    subscriptions: [{ id: 'UC1', name: 'Cool', thumbnail: '' }],
+    history: [{ videoId: 'v1', title: 'One', channelId: 'UC1', channelName: 'Cool', thumbnail: '', duration: 10, watchedAt: '2026-01-02T03:04:05.000Z', progress: 4.25 }],
+    playlists: [{ id: 'abc', title: 'Mix', description: 'Songs', videos: [video('a'), video('b')] }],
+    searches: [{ query: 'cats', searchedAt: '2026-01-01T00:00:00.000Z' }],
+    groups: [{ name: 'Music', channel_ids: ['UC1'] }],
+  }
+
+  it('brings in only the kinds chosen, each watch at the time FreeTube saw it', () => {
+    expect(calls.import_freetube(data, { history: true })).toEqual({ subscriptions: 0, history: 1, playlists: 0, searches: 0, groups: 0 })
     expect(calls.list_subscriptions()).toEqual([])
-    expect(calls.list_watches().entries[0]).toMatchObject({ watched_at: '2026-01-02T03:04:05.000Z', thumbnail: 'https://i.ytimg.com/vi/v1/hqdefault.jpg' })
-    expect(calls.import_freetube(data)).toEqual({ subscriptions: 1, history: 1 })
+    expect(calls.list_watches().entries[0]).toMatchObject({ watched_at: '2026-01-02T03:04:05.000Z', thumbnail: 'https://i.ytimg.com/vi/v1/hqdefault.jpg', progress: 4.3 })
+  })
+
+  it('brings in every kind when no choice is given', () => {
+    expect(calls.import_freetube(data)).toEqual({ subscriptions: 1, history: 1, playlists: 1, searches: 1, groups: 1 })
     expect(calls.list_subscriptions()).toHaveLength(1)
+    expect(calls.list_playlists()).toMatchObject([{ id: 'freetube-abc', title: 'Mix', description: 'Songs', videos: [{ videoId: 'a' }, { videoId: 'b' }] }])
+    expect(calls.list_searches()).toMatchObject([{ query: 'cats', searched_at: '2026-01-01T00:00:00.000Z' }])
+    expect(calls.list_groups()).toMatchObject([{ name: 'Music', channel_ids: ['UC1'] }])
+  })
+
+  it('updates the same playlist and group when imported again, adding only what they lack', () => {
+    calls.import_freetube(data)
+    calls.remove_from_playlist('freetube-abc', 'a')
+    calls.add_to_playlist('freetube-abc', video('c'))
+    calls.set_watch_progress('v1', 8)
+
+    calls.import_freetube({ ...data, playlists: [{ ...data.playlists[0]!, title: 'Mix 2' }], groups: [{ name: 'music', channel_ids: ['UC1'] }] })
+
+    expect(calls.list_playlists()).toMatchObject([{ id: 'freetube-abc', title: 'Mix 2', videos: [{ videoId: 'b' }, { videoId: 'c' }, { videoId: 'a' }] }])
+    expect(calls.list_groups()).toHaveLength(1)
+    expect(calls.list_watches().entries[0]!.progress).toBe(8)
+    expect(calls.list_searches()[0]!.search_count).toBe(2)
   })
 })
 

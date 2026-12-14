@@ -18,6 +18,8 @@ export interface WatchedVideo {
   duration: number;
   watched_at: string;
   watch_count: number;
+  // Seconds into the video where the user left it; 0 to start from the start.
+  progress: number;
 }
 
 export type WatchInput = Pick<WatchedVideo, "video_id" | "title" | "channel_id" | "channel_name" | "thumbnail" | "duration">;
@@ -67,6 +69,21 @@ export type SavedPlaylistInput = Pick<SavedPlaylist, "playlist_id" | "title" | "
   description?: string | null;
 };
 
+// A search the user made, by what they typed.
+export interface PastSearch {
+  query: string;
+  searched_at: string;
+  search_count: number;
+}
+
+// A named group of subscribed channels, such as Music.
+export interface ChannelGroup {
+  id: string;
+  name: string;
+  created_at: string;
+  channel_ids: string[];
+}
+
 // ── FreeTube ─────────────────────────────────────────────────────────────────
 
 export interface FreetubeSubscription {
@@ -83,20 +100,51 @@ export interface FreetubeHistoryEntry {
   thumbnail: string;
   duration: number;
   watchedAt: string;
+  // Seconds into the video where FreeTube left it.
+  progress?: number;
 }
 
-// What FreeTube kept on this computer: its subscriptions and watch history.
+// One of FreeTube's playlists, its videos in FreeTube's order.
+export interface FreetubePlaylist {
+  id: string;
+  title: string;
+  description: string | null;
+  videos: PlaylistVideo[];
+}
+
+export interface FreetubeSearch {
+  query: string;
+  searchedAt: string;
+}
+
+// A FreeTube profile other than the one holding every subscription.
+export interface FreetubeGroup {
+  name: string;
+  channel_ids: string[];
+}
+
+// What FreeTube kept on this computer.
 export interface FreetubeData {
   subscriptions: FreetubeSubscription[];
   history: FreetubeHistoryEntry[];
+  playlists?: FreetubePlaylist[];
+  searches?: FreetubeSearch[];
+  groups?: FreetubeGroup[];
 }
 
+// Which kinds to bring in; a kind left out of a choice given stays out.
 export interface ImportChoice {
-  subscriptions: boolean;
-  history: boolean;
+  subscriptions?: boolean;
+  history?: boolean;
+  playlists?: boolean;
+  searches?: boolean;
+  groups?: boolean;
 }
 
 export interface ImportCounts {
   subscriptions: number;
   history: number;
+  playlists: number;
+  searches: number;
+  groups: number;
 }

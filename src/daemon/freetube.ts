@@ -1,10 +1,10 @@
-// Finds FreeTube's data on this machine and reads its subscriptions and watch history.
+// Finds FreeTube's data on this machine and reads its subscriptions, watch history, playlists, searches and profiles.
 
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import type { FreetubeData, FreetubeHistoryEntry, FreetubeSubscription } from '../shared/library/types.ts'
+import type { FreetubeData, FreetubeGroup, FreetubeHistoryEntry, FreetubePlaylist, FreetubeSearch, FreetubeSubscription, PlaylistVideo } from '../shared/library/types.ts'
 
 type Row = Record<string, unknown>
 
@@ -41,6 +41,17 @@ function text_field(row: Row, key: string): string {
   const value = row[key]
   return typeof value === 'string' ? value : ''
 }
+
+function whole_seconds(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : 0
+}
+
+// FreeTube keeps times in milliseconds since 1970.
+function time_of(value: unknown, now: Date): string {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? new Date(value).toISOString() : now.toISOString()
+}
+
+const video_thumbnail = (video_id: string): string => `https://i.ytimg.com/vi/${video_id}/hqdefault.jpg`
 
 // ============================================================================
 // Data folders
@@ -90,30 +101,78 @@ function first_thumbnail(row: Row): string {
   return text_field(thumbnails[0] as Row, 'url')
 }
 
-// FreeTube keeps the watch time in milliseconds since 1970.
-function watched_at(row: Row, now: Date): string {
-  const time_watched = row.timeWatched
-  if (typeof time_watched === 'number' && Number.isInteger(time_watched) && time_watched >= 0) return new Date(time_watched).toISOString()
-  return now.toISOString()
-}
-
 function read_history(directory: string, now: Date): FreetubeHistoryEntry[] {
   return read_database(directory, 'history.db').flatMap((row) => {
     const video_id = text_field(row, 'videoId') || text_field(row, 'id')
     if (!video_id) return []
-    const length_seconds = row.lengthSeconds
+    const progress = row.watchProgress
     return [{
       videoId: video_id,
       title: text_field(row, 'title'),
       channelId: text_field(row, 'authorId'),
       channelName: text_field(row, 'author'),
-      thumbnail: first_thumbnail(row) || `https://i.ytimg.com/vi/${video_id}/hqdefault.jpg`,
-      duration: typeof length_seconds === 'number' && Number.isInteger(length_seconds) ? length_seconds : 0,
-      watchedAt: watched_at(row, now),
+      thumbnail: first_thumbnail(row) || video_thumbnail(video_id),
+      duration: whole_seconds(row.lengthSeconds),
+      watchedAt: time_of(row.timeWatched, now),
+      ...(typeof progress === 'number' && Number.isFinite(progress) && progress > 0 ? { progress } : {}),
     }]
   })
 }
 
+// ============================================================================
+// Playlists, searches and profiles
+// ============================================================================
+
+function playlist_video(row: Row): PlaylistVideo[] {
+  const video_id = text_field(row, 'videoId')
+  if (!video_id) return []
+  return [{
+    videoId: video_id,
+    title: text_field(row, 'title'),
+    channelId: text_field(row, 'authorId'),
+    channelName: text_field(row, 'author'),
+    thumbnail: video_thumbnail(video_id),
+    duration: whole_seconds(row.lengthSeconds),
+  }]
+}
+
+// Each video once, in FreeTube's order.
+function read_playlists(directory: string): FreetubePlaylist[] {
+  return read_database(directory, 'playlists.db').flatMap((row) => {
+    const id = text_field(row, '_id')
+    const title = text_field(row, 'playlistName')
+    if (!id || !title) return []
+    const seen = new Set<string>()
+    const videos = (Array.isArray(row.videos) ? row.videos as Row[] : []).flatMap(playlist_video).filter((video) => !seen.has(video.videoId) && seen.add(video.videoId))
+    return [{ id, title, description: text_field(row, 'description') || null, videos }]
+  })
+}
+
+function read_searches(directory: string, now: Date): FreetubeSearch[] {
+  return read_database(directory, 'search-history.db').flatMap((row) => {
+    const query = text_field(row, '_id').trim()
+    return query ? [{ query, searchedAt: time_of(row.lastUpdatedAt, now) }] : []
+  })
+}
+
+// The profile holding every subscription is the subscriptions themselves, not a group.
+const every_channel_profile = 'allChannels'
+
+function read_groups(directory: string): FreetubeGroup[] {
+  return read_database(directory, 'profiles.db').flatMap((profile) => {
+    const name = text_field(profile, 'name').trim()
+    if (!name || text_field(profile, '_id') === every_channel_profile) return []
+    const channel_ids = (Array.isArray(profile.subscriptions) ? profile.subscriptions as Row[] : []).map((subscription) => text_field(subscription, 'id')).filter(Boolean)
+    return [{ name, channel_ids }]
+  })
+}
+
 export function freetube_read_data(directory: string, now = new Date()): FreetubeData {
-  return { subscriptions: read_subscriptions(directory), history: read_history(directory, now) }
+  return {
+    subscriptions: read_subscriptions(directory),
+    history: read_history(directory, now),
+    playlists: read_playlists(directory),
+    searches: read_searches(directory, now),
+    groups: read_groups(directory),
+  }
 }

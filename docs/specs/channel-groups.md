@@ -17,7 +17,8 @@ the built-in `allChannels` profile holding every subscription.
   - `create_group(name)`: a name already in use, ignoring case, gives back that group.
   - `rename_group(id, name)` and `delete_group(id)`. Deleting a group deletes its memberships too.
   - `set_channel_groups(channel_id, group_ids)`: puts a channel in exactly these groups.
-- Unsubscribing from a channel takes it out of every group.
+- `list_groups` counts only subscribed channels. An unsubscribed channel drops out of its groups, and comes back to
+  them if it's subscribed again. Its membership rows are kept, so another device's unsubscribe never races them.
 
 ## Page
 
