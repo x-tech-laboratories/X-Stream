@@ -88,6 +88,7 @@ export default function History() {
                       <Age epoch={Date.parse(entry.watchedAt) / 1000} />
                       {entry.watchCount > 1 && <> <Badge title={`Watched ${entry.watchCount} times`}>{entry.watchCount}×</Badge></>}
                     </>}
+                    progress={entry.progress}
                     onRemove={() => void remove(entry.videoId)}
                     removeLabel={`Remove ${entry.title} from history`}
                   />

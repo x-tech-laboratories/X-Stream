@@ -13,10 +13,12 @@ X-Stream had no place to keep it.
 
 ## Playing
 
-- The setting `stream.resume_playback` (on by default, synced) turns resuming on and off.
+- The setting `stream.resume_playback` (on by default, synced) turns resuming on and off. While it's off, positions
+  are neither used nor saved.
 - The watch page starts the player at the saved position when the position is past the first 5 seconds and more than
   10 seconds before the end. Otherwise it starts at 0.
 - While a video plays, the position is saved every 10 seconds, and again on pause, on seeking and when the page closes.
+  Nothing is saved before playback starts, so leaving a page while it loads keeps the old position.
 - A video that ends saves 0, so the next watch starts from the start.
 
 ## Showing

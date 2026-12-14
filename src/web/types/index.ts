@@ -108,6 +108,8 @@ export interface WatchHistoryEntry {
   duration: number
   watchedAt: string   // ISO — most recent watch
   watchCount: number
+  // Seconds into the video where it was left.
+  progress: number
 }
 
 export interface CachedVideo {
@@ -174,4 +176,8 @@ export interface UserSettings {
   channelPageHideWatched: boolean
   /** Days of older versions the history keeps; 90 unless set. */
   playlistHistoryDays: number
+  resumePlayback: boolean
+  rememberSearches: boolean
+  /** The channel group shown on this device; empty for every channel. */
+  activeGroup: string
 }

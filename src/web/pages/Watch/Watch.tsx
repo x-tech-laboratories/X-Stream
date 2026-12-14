@@ -1,28 +1,37 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { compact_count } from '@x-tech-laboratories/x-app/web/format'
 import { Avatar } from '@x-tech-laboratories/x-app/web/react/media'
 import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { pluginManager } from '../../plugins/manager'
 import type { VideoInfo } from '../../plugins/types'
-import { isSubscribed, subscribe, unsubscribe, recordWatch } from '../../db/index'
+import { getSettings, isSubscribed, subscribe, unsubscribe, recordWatch, saveWatchProgress } from '../../db/index'
 import { downloadAvatar, thumbnailUrl } from '../../utils/avatar'
 import SabrPlayer from '../../components/SabrPlayer'
 import Comments from '../../components/Comments'
 import { copy_text, watch_url } from '../../components/VideoCard/VideoCard'
 import { openInBrowser } from '../../utils/youtube_fetch'
 import { pick_playlists_for } from '../../utils/playlist_picker'
+import { progress_saver, resume_point } from '../../services/resume'
 import './Watch.css'
 
-// Loads the video and records it in the history.
-async function load_video(videoId: string): Promise<VideoInfo> {
-  const info = await pluginManager.getActive().getVideoInfo(videoId)
+interface LoadedVideo {
+  info: VideoInfo
+  // Seconds to start at, and whether to keep the playhead; both off while resuming is turned off.
+  start_at: number
+  resume: boolean
+}
+
+// Loads the video and records it in the history, which gives back where it was left.
+async function load_video(videoId: string): Promise<LoadedVideo> {
+  const [info, settings] = await Promise.all([pluginManager.getActive().getVideoInfo(videoId), getSettings().catch(() => null)])
+  const resume = settings?.resumePlayback ?? true
   // The thumbnail is kept as a link, fetched only when its History entry scrolls into view.
-  recordWatch(
+  const progress = await recordWatch(
     info.videoId, info.title, info.channelId, info.channelName,
     thumbnailUrl(info.thumbnail, info.videoId), info.duration,
-  ).catch(() => {})
-  return info
+  ).catch(() => 0)
+  return { info, resume, start_at: resume ? resume_point(progress, info.duration) : 0 }
 }
 
 export default function Watch({ videoId }: { videoId: string }) {
@@ -31,14 +40,18 @@ export default function Watch({ videoId }: { videoId: string }) {
   return (
     <div className="watch-page">
       <Loaded resource={video} lines={6}>
-        {info => <WatchView info={info} />}
+        {loaded => <WatchView {...loaded} />}
       </Loaded>
     </div>
   )
 }
 
-function WatchView({ info }: { info: VideoInfo }) {
+function WatchView({ info, start_at, resume }: LoadedVideo) {
   const [subscribed, setSubscribed] = useState(false)
+  const save_progress = useMemo(
+    () => (resume ? progress_saver(seconds => void saveWatchProgress(info.videoId, seconds).catch(() => {})) : undefined),
+    [info.videoId, resume],
+  )
   // Set by the player, so "Copy link at current time" can read the playhead.
   const getCurrentTime = useRef<() => number>(() => 0)
   const handlePlayerReady = useCallback((read_time: () => number) => {
@@ -77,7 +90,7 @@ function WatchView({ info }: { info: VideoInfo }) {
 
   return (
     <>
-      <SabrPlayer videoId={info.videoId} title={info.title} onReady={handlePlayerReady} />
+      <SabrPlayer videoId={info.videoId} title={info.title} onReady={handlePlayerReady} startAt={start_at} onProgress={save_progress} />
       <div className="watch-meta">
         <h1>{info.title}</h1>
 

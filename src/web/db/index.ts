@@ -27,6 +27,9 @@ const setting_keys = {
   channelPageHideWatched: 'stream.channel_page_hide_watched',
   activePlugin: 'stream.active_plugin',
   playlistHistoryDays: 'history_days',
+  resumePlayback: 'stream.resume_playback',
+  rememberSearches: 'stream.remember_searches',
+  activeGroup: 'stream.active_group',
 } as const satisfies Record<keyof UserSettings, string>
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -39,6 +42,9 @@ const DEFAULT_SETTINGS: UserSettings = {
   channelPageHideWatched: stream_defaults['stream.channel_page_hide_watched'],
   activePlugin: stream_defaults['stream.active_plugin'],
   playlistHistoryDays: 90,
+  resumePlayback: stream_defaults['stream.resume_playback'],
+  rememberSearches: stream_defaults['stream.remember_searches'],
+  activeGroup: stream_defaults['stream.active_group'],
 }
 
 export async function getSettings(): Promise<UserSettings> {
@@ -97,8 +103,10 @@ const entry_of = (watch: WatchedVideo): WatchHistoryEntry => ({
   duration: watch.duration,
   watchedAt: watch.watched_at,
   watchCount: watch.watch_count,
+  progress: watch.progress,
 })
 
+// Gives back where the video was left last time, kept through this watch.
 export async function recordWatch(
   videoId: string,
   title: string,
@@ -106,8 +114,8 @@ export async function recordWatch(
   channelName: string,
   thumbnail: string,
   duration: number,
-): Promise<void> {
-  await api().record_watch({ video_id: videoId, title, channel_id: channelId, channel_name: channelName, thumbnail, duration })
+): Promise<number> {
+  return (await api().record_watch({ video_id: videoId, title, channel_id: channelId, channel_name: channelName, thumbnail, duration })).progress
 }
 
 // Every watched video, newest first.
@@ -138,6 +146,10 @@ export async function getWatchedVideoIds(): Promise<Set<string>> {
 
 export async function removeFromHistory(videoId: string): Promise<void> {
   await api().remove_watch(videoId)
+}
+
+export async function saveWatchProgress(videoId: string, seconds: number): Promise<void> {
+  await api().set_watch_progress(videoId, seconds)
 }
 
 export async function updateHistoryThumbnail(videoId: string, thumbnail: string): Promise<void> {
