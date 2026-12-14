@@ -4,7 +4,7 @@
 import { calls } from '@x-tech-laboratories/x-app/app/web/page'
 
 import type { StreamMethods } from '../../app'
-import type { Subscription as StoredSubscription, WatchedVideo } from '../../shared/library/types'
+import type { ChannelGroup, Subscription as StoredSubscription, WatchedVideo } from '../../shared/library/types'
 import { stream_defaults } from '../../shared/settings'
 import { cache } from './cache'
 import type { UserSettings, Subscription, WatchHistoryEntry, CachedVideo, ChannelVideoCache } from '../types'
@@ -158,6 +158,29 @@ export async function updateHistoryThumbnail(videoId: string, thumbnail: string)
 
 export async function clearHistory(): Promise<void> {
   await api().clear_watches()
+}
+
+// ─── Channel groups ───────────────────────────────────────────────────────────
+
+export async function getGroups(): Promise<ChannelGroup[]> {
+  return api().list_groups()
+}
+
+// A name already in use, ignoring case, gives that group back.
+export async function createGroup(name: string): Promise<ChannelGroup> {
+  return api().create_group(name)
+}
+
+export async function renameGroup(id: string, name: string): Promise<void> {
+  await api().rename_group(id, name)
+}
+
+export async function deleteGroup(id: string): Promise<void> {
+  await api().delete_group(id)
+}
+
+export async function setChannelGroups(channelId: string, groupIds: string[]): Promise<void> {
+  await api().set_channel_groups(channelId, groupIds)
 }
 
 // ─── Searches ─────────────────────────────────────────────────────────────────

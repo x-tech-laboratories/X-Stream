@@ -15,6 +15,7 @@ import { getOrFetchChannelVideos } from '../../services/videoCache'
 import { getChannelInfoCached } from '../../services/metadata'
 import { isPlaylistSubscribed, subscribeToPlaylist, unsubscribeFromPlaylist } from '../../db/playlists'
 import PageLayout from '../../components/PageLayout'
+import { ChannelGroups } from '../../components/GroupChoice'
 import VideoCard from '../../components/VideoCard'
 import ChannelCard from '../../components/ChannelCard'
 import './Channel.css'
@@ -275,6 +276,7 @@ function ChannelView({ channelId }: { channelId: string }) {
             }
             banner={channel.banner}
             extra={<>
+              {subscribed && <ChannelGroups channelId={channel.channelId} channelName={channel.name} />}
               {channel.description && <p className="channel-description">{channel.description}</p>}
               <ChannelDetails info={channel} />
             </>}

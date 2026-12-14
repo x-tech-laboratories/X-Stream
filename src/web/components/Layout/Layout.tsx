@@ -13,6 +13,7 @@ import { subscriptions_watch } from '../../db/watches'
 import { downloadAvatar } from '../../utils/avatar'
 import { getChannelInfoCached } from '../../services/metadata'
 import { can_reach_youtube } from '../../utils/youtube_fetch'
+import { use_active_group } from '../GroupChoice'
 import type { Subscription } from '../../types'
 
 // ============================================================================
@@ -94,6 +95,7 @@ function use_avatar_refresh(): void {
 
 export function use_chrome(): AppChrome {
   const subscriptions = use_resource(getSubscriptions, [], { watch: subscriptions_watch })
+  const group = use_active_group()
   use_avatar_refresh()
-  return { sidebar: <Channels subscriptions={subscriptions.data ?? []} />, tools: <TopbarSearch /> }
+  return { sidebar: <Channels subscriptions={(subscriptions.data ?? []).filter(sub => group.shows(sub.channelId))} />, tools: <TopbarSearch /> }
 }

@@ -5,7 +5,7 @@ import Subscriptions from '../src/web/pages/Channels'
 import Watch from '../src/web/pages/Watch'
 import Search from '../src/web/pages/Search'
 import Channel from '../src/web/pages/Channel'
-import { isSubscribed, subscribe, unsubscribe, getSubscriptions, getSearches, recordSearch, removeSearch } from '../src/web/db/index'
+import { isSubscribed, subscribe, unsubscribe, getSubscriptions, getSearches, recordSearch, removeSearch, getGroups, createGroup, setChannelGroups, saveSettings } from '../src/web/db/index'
 
 // ─── Shared mocks ─────────────────────────────────────────────────────────────
 
@@ -100,6 +100,9 @@ vi.mock('../src/web/db/index', () => ({
   recordWatch: vi.fn().mockResolvedValue(0),
   saveWatchProgress: vi.fn().mockResolvedValue(undefined),
   getSearches: vi.fn().mockResolvedValue([]),
+  getGroups: vi.fn().mockResolvedValue([]),
+  createGroup: vi.fn(async (name: string) => ({ id: `id-${name}`, name, created_at: '', channel_ids: [] })),
+  setChannelGroups: vi.fn().mockResolvedValue(undefined),
   recordSearch: vi.fn().mockResolvedValue(undefined),
   removeSearch: vi.fn().mockResolvedValue(undefined),
   clearSearches: vi.fn().mockResolvedValue(undefined),
@@ -277,6 +280,22 @@ describe('Subscriptions page', () => {
     expect(mockUnsubscribe).toHaveBeenCalledWith('UC1')
     expect(screen.queryByText('Cool Channel')).not.toBeInTheDocument()
   })
+  it('narrows the channels to the group chosen, and keeps the choice on this device', async () => {
+    mockGetSubscriptions.mockResolvedValueOnce([
+      { _id: 'sub-UC1', type: 'subscription', channelId: 'UC1', channelName: 'Cool Channel', subscribedAt: '2024-01-01T00:00:00Z' },
+      { _id: 'sub-UC2', type: 'subscription', channelId: 'UC2', channelName: 'Another Channel', subscribedAt: '2024-01-02T00:00:00Z' },
+    ])
+    vi.mocked(getGroups).mockResolvedValue([{ id: 'g1', name: 'Music', created_at: '', channel_ids: ['UC2'] }])
+    render(<Subscriptions />, { wrapper })
+    expect(await screen.findByText('Cool Channel')).toBeInTheDocument()
+
+    await userEvent.selectOptions(await screen.findByLabelText('Channel group'), 'g1')
+
+    expect(screen.queryByText('Cool Channel')).not.toBeInTheDocument()
+    expect(screen.getByText('Another Channel')).toBeInTheDocument()
+    expect(vi.mocked(saveSettings)).toHaveBeenCalledWith({ activeGroup: 'g1' })
+    vi.mocked(getGroups).mockResolvedValue([])
+  })
 })
 
 // ─── Channel ──────────────────────────────────────────────────────────────────
@@ -299,6 +318,18 @@ describe('Channel page', () => {
     renderChannel('UCuAXFkgsw1L7xaCfnd5JJOw')
     expect(await screen.findByText('Rick Astley')).toBeInTheDocument()
     expect(screen.getByText('4M subscribers')).toBeInTheDocument()
+  })
+
+  it("puts a subscribed channel in groups from its page, making a new one by name", async () => {
+    mockIsSubscribed.mockResolvedValueOnce(true)
+    renderChannel('UCuAXFkgsw1L7xaCfnd5JJOw')
+    const field = await screen.findByRole('combobox', { name: 'Groups for Rick Astley' })
+
+    await userEvent.type(field, 'Music')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(vi.mocked(createGroup)).toHaveBeenCalledWith('Music')
+    expect(vi.mocked(setChannelGroups)).toHaveBeenCalledWith('UCuAXFkgsw1L7xaCfnd5JJOw', ['id-Music'])
   })
 
   it('shows Subscribe button when not subscribed', async () => {
