@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Subscriptions from '../src/web/pages/Channels'
 import Watch from '../src/web/pages/Watch'
 import Search from '../src/web/pages/Search'
 import Channel from '../src/web/pages/Channel'
+import { TopbarSearch } from '../src/web/components/Layout/Layout'
 import { isSubscribed, subscribe, unsubscribe, getSubscriptions, getSearches, recordSearch, removeSearch, getGroups, createGroup, setChannelGroups, saveSettings } from '../src/web/db/index'
 
 // ─── Shared mocks ─────────────────────────────────────────────────────────────
@@ -189,6 +190,24 @@ describe('Search page', () => {
     vi.mocked(pluginManager.getActive().search).mockRejectedValueOnce(new Error('Network error'))
     renderSearch('failing query')
     expect(await screen.findByText(/network error/i)).toBeInTheDocument()
+  })
+})
+
+// ─── Top bar search ───────────────────────────────────────────────────────────
+
+describe('Top bar search', () => {
+  it('offers past searches starting with what is typed, and searches one taken', async () => {
+    vi.mocked(getSearches).mockImplementation(async (_limit, prefix = '') => ['cats', 'cat videos', 'dogs'].filter(query => query.startsWith(prefix)))
+    render(<TopbarSearch />)
+    const field = screen.getByRole('searchbox', { name: 'Search or paste a YouTube URL…' })
+
+    fireEvent.change(field, { target: { value: 'cat' } })
+    fireEvent.focus(field)
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2))
+    expect(vi.mocked(getSearches)).toHaveBeenLastCalledWith(8, 'cat')
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'cat videos' }))
+    expect(location.hash).toBe('#/search/cat%20videos')
+    vi.mocked(getSearches).mockReset().mockResolvedValue([])
   })
 })
 

@@ -20,8 +20,8 @@ this in `search-history.db` as `{ _id: query, lastUpdatedAt }`.
 - The search page records its query when it opens a search.
 - With nothing searched, the search page lists the recent searches. Each one links to its results and has a remove
   button, and a Clear button empties the list.
-- The top bar's search box offers the past searches that start with what's typed. This needs X-App's `SearchBox` to
-  take suggestions, which it doesn't yet. That change goes into X-App, built on its `Suggestions` list.
+- The top bar's search box offers the 8 newest past searches that start with what's typed, through X-App's
+  `SearchBox` suggestions (0.166.0). Taking one searches it.
 - Settings → Lists has a "Remember searches" row.
 
 ## FreeTube
