@@ -199,6 +199,8 @@ function ChannelView({ channelId }: { channelId: string }) {
   const [tab, setTab] = useState<Tab>('videos')
   const [subscribed, setSubscribed] = useState(false)
   const [playlistsOpened, setPlaylistsOpened] = useState(false)
+  // The description stays folded under its heading until opened, so the videos sit near the top.
+  const [aboutOpen, setAboutOpen] = useState(false)
   const watched = use_resource(async () => {
     const [settings, history] = await Promise.all([getSettings(), getHistory()])
     return { style: settings.watchedVideoStyle ?? 'normal', progress: new Map(history.map(entry => [entry.videoId, entry.progress])) }
@@ -265,7 +267,7 @@ function ChannelView({ channelId }: { channelId: string }) {
             extra={<>
               {subscribed && <ChannelGroups channelId={channel.channelId} channelName={channel.name} />}
               {channel.description && (
-                <Section title="About" level={3}>
+                <Section title="About" level={3} fold={{ open: aboutOpen, on_toggle: () => setAboutOpen(open => !open) }}>
                   <p className="channel-description">{channel.description}</p>
                 </Section>
               )}
