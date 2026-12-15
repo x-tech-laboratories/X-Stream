@@ -9,6 +9,7 @@
   desktop_comment = "A private YouTube client";
   desktop_categories = [ "AudioVideo" "Video" "Network" ];
   port = 7790;
+  sync_port = 27791;
   database_file = "x-stream.db";
   sync_example = "https://stream.example.org/api/";
 }

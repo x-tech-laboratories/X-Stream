@@ -33,7 +33,7 @@ export const app = define_app({
   // The file and backup names an older version used, so its data and backups carry on.
   database_file: "x-stream.db",
   backup_prefix: "x-stream",
-  ports: { server: 7790, peer: 7791 },
+  ports: { server: 7790, peer: 27791 },
   server_example: "https://stream.example.org",
   token_prefix: "xs",
   history_days: default_history_days,
