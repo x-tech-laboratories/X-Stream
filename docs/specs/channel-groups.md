@@ -1,7 +1,7 @@
 # Channel groups
 
-The user sorts their subscriptions into named groups, such as Music or Science, and narrows the feed, the channels
-page and the sidebar to one group. These are FreeTube's profiles: each profile is a name and a list of channels, with
+The user sorts their subscriptions into named groups, such as Music or Science, and narrows the feed and the channels
+page to one group; the sidebar lists the channels under their groups. These are FreeTube's profiles: each profile is a name and a list of channels, with
 the built-in `allChannels` profile holding every subscription.
 
 ## Data
@@ -25,7 +25,10 @@ the built-in `allChannels` profile holding every subscription.
 - The setting `stream.active_group` is kept on this device only, as FreeTube's active profile is. It's empty for all
   channels.
 - The Subscriptions and Channels pages get a group choice (X-App's `Select`: All channels, then each group by name). It
-  narrows the feed, the grid and the sidebar's channels.
+  narrows the feed and the grid.
+- The sidebar lists the channels on X-App's `TagSidebar`: a folding heading per group with its channels, a channel in
+  two groups under both, and Other channels for those in none. Dragging a channel to a heading moves it to that group
+  (to Other channels takes it out of its group); a heading's + adds a subscribed channel by name.
 - A subscribed channel's page shows its groups as X-App's `ChipField`. Picking a group adds the channel to it, and
   typing a new name makes the group.
 - The Channel groups page, opened from its button on the Channels page, lists each group with its channel count as

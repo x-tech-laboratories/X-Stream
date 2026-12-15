@@ -1,39 +1,4 @@
-/* The app's own layout around Halon's frame: the sidebar's channels and the pages' own blocks. */
-
-/* ── Sidebar ─────────────────────────────────────────────────────────────── */
-
-.sidebar-subs {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--border-width);
-  min-height: 0;
-  margin-top: var(--space-5);
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-.sidebar-subs-label {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  color: var(--text-secondary);
-  font-size: var(--text-label);
-  font-weight: 600;
-  letter-spacing: var(--letter-spacing-caps);
-  text-transform: uppercase;
-}
-
-.sidebar a.sidebar-sub {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  white-space: nowrap;
-}
-
-.sidebar-sub-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+/* The app's own layout around Halon's frame: the pages' own blocks. */
 
 /* ── Pages ───────────────────────────────────────────────────────────────── */
 
