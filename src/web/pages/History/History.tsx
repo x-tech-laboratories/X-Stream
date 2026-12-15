@@ -79,6 +79,7 @@ export default function History() {
               rows={entries}
               row_key={entry => entry.videoId}
               search
+              lazy
               tools={<button type="button" className="danger" onClick={clear_all}>Clear all</button>}
               grid={grid}
               on_remove={entry => void remove(entry)}

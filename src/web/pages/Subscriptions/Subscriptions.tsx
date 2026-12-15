@@ -156,6 +156,7 @@ export default function Subscriptions() {
         rows={videos}
         row_key={video => video.videoId}
         search
+        lazy
         tools={<GroupChoice group={group} />}
         grid={grid}
         group_by={groupBy}
