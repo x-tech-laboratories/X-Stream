@@ -50,4 +50,4 @@ Android in Capacitor with its own database, all syncing through the server. Read
 - Use [X-App](https://github.com/x-tech-laboratories/X-App) and Halon ([X-Themes](https://github.com/x-tech-laboratories/X-Themes))
   before writing your own code: check the module table in the X-App README first.
 - A feature another app could use belongs in X-App, or Halon for styling, with tests and a README row. If that is out
-  of reach, open an issue for it in X-App.
+  of reach, add it to the candidates in X-App's `docs/TODO.md`.
