@@ -78,7 +78,7 @@ search opens a pasted video or channel link and searches for anything else; the 
 sidebar's rows, narrowed with the Subscriptions and Channels pages to the channel group chosen there. The watch page
 starts a video where it was left and saves the playhead as it plays (`src/web/services/resume.ts`). Settings holds
 X-Stream's own sections under General: how watched videos show, the startup page, resuming and remembering searches,
-the channel groups, the YouTube cookie, the FreeTube import where this computer's daemon reads FreeTube's data, and the video sources.
+the YouTube cookie, the FreeTube import where this computer's daemon reads FreeTube's data, and the video sources.
 
 ## Packaging
 

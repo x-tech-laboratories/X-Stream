@@ -1,4 +1,4 @@
-// X-Stream's own Settings sections: how lists show and the startup page, the channel groups, this device's YouTube cookie,
+// X-Stream's own Settings sections: how lists show and the startup page, this device's YouTube cookie,
 // and the FreeTube import where this computer's daemon reads FreeTube's data.
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
@@ -136,17 +136,6 @@ describe('Settings', () => {
     expect((await api().list_watches()).entries[0]).toMatchObject({ progress: 42 })
     expect((await api().list_playlists()).map(each => each.id)).toEqual(['freetube-p2', 'freetube-p1'])
     expect(await api().list_searches()).toMatchObject([{ query: 'cats' }])
-  })
-
-  it('makes a channel group from its section', async () => {
-    memory_store()
-    show()
-    const section = within(screen.getByRole('region', { name: 'Channel groups' }))
-
-    expect(await section.findByText('No channel groups yet.')).toBeInTheDocument()
-    await userEvent.type(section.getByRole('textbox', { name: 'New group name' }), 'Music')
-    await userEvent.click(section.getByRole('button', { name: 'Add group' }))
-    expect((await api().list_groups()).map(group => group.name)).toEqual(['Music'])
   })
 
   it('says when FreeTube is not on this computer', async () => {

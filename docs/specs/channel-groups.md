@@ -28,7 +28,8 @@ the built-in `allChannels` profile holding every subscription.
   narrows the feed, the grid and the sidebar's channels.
 - A subscribed channel's page shows its groups as X-App's `ChipField`. Picking a group adds the channel to it, and
   typing a new name makes the group.
-- Settings → Channel groups lists each group with a field to rename it and a Delete button.
+- The Channel groups page, opened from its button on the Channels page, lists each group with its channel count as
+  X-App's `SpecRecords`: Add channel group and the pencil open a one-field dialog, and × deletes after asking.
 
 ## FreeTube
 
