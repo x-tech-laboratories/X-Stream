@@ -47,16 +47,10 @@ export function video_length(seconds?: number): string | undefined {
   return seconds ? format_clock(seconds * 1000) : undefined
 }
 
-export default function VideoCard({
-  videoId, title, thumbnail, duration,
-  channelId, channelName,
-  dimmed, meta, viewCount, publishedAt, viewCountText, publishedText, progress,
-  onRemove, removeLabel, onMarkWatched,
-}: VideoCardProps) {
-  const views = viewCountText ?? (viewCount !== undefined ? formatViews(viewCount) : undefined)
-  const uploaded = publishedText ?? (publishedAt ? <Age epoch={Date.parse(publishedAt) / 1000} /> : undefined)
-
-  const menu_items = (): MenuItem[] => [
+// A video's menu: mark it watched, open it in YouTube, copy its link and add it to a playlist.
+export function video_menu_items(video: MenuVideo, onMarkWatched?: () => void): MenuItem[] {
+  const { videoId, title, channelId, channelName, thumbnail, duration, viewCountText, publishedText } = video
+  return [
     {
       label: 'Mark as watched',
       run: () => {
@@ -79,6 +73,29 @@ export default function VideoCard({
       }),
     },
   ]
+}
+
+export interface MenuVideo {
+  videoId: string
+  title: string
+  channelId?: string
+  channelName?: string
+  thumbnail?: string
+  duration?: number
+  viewCountText?: string
+  publishedText?: string
+}
+
+export default function VideoCard({
+  videoId, title, thumbnail, duration,
+  channelId, channelName,
+  dimmed, meta, viewCount, publishedAt, viewCountText, publishedText, progress,
+  onRemove, removeLabel, onMarkWatched,
+}: VideoCardProps) {
+  const views = viewCountText ?? (viewCount !== undefined ? formatViews(viewCount) : undefined)
+  const uploaded = publishedText ?? (publishedAt ? <Age epoch={Date.parse(publishedAt) / 1000} /> : undefined)
+
+  const menu_items = () => video_menu_items({ videoId, title, channelId, channelName, thumbnail, duration, viewCountText, publishedText }, onMarkWatched)
 
   return (
     <MediaTile

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Dialogs } from '@x-tech-laboratories/x-app/web/react/dialog'
+import { ContextMenus } from '@x-tech-laboratories/x-app/web/react/menus'
 
 const entry = {
   _id: 'history-abc', type: 'history', videoId: 'abc', title: 'Cool Video', channelId: 'UC1', channelName: 'Cool Channel',
@@ -15,7 +16,7 @@ vi.mock('../src/web/db/index', () => ({ getHistory, clearHistory, removeFromHist
 const History = (await import('../src/web/pages/History/History')).default
 
 function renderHistory() {
-  return render(<><History /><Dialogs /></>)
+  return render(<><History /><Dialogs /><ContextMenus /></>)
 }
 
 describe('History page', () => {
@@ -39,7 +40,8 @@ describe('History page', () => {
 
   it('removes one video', async () => {
     renderHistory()
-    await userEvent.click(await screen.findByRole('button', { name: 'Remove Cool Video from history' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Options for Cool Video' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from history', hidden: true }))
 
     expect(removeFromHistory).toHaveBeenCalledWith('abc')
     await waitFor(() => expect(screen.queryByText('Cool Video')).not.toBeInTheDocument())
