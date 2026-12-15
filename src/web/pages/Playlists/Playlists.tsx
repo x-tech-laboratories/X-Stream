@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
 import { SpecDialog, type FormSpec } from '@x-tech-laboratories/x-app/web/react/spec_form'
 import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
-import { DataTable, type RowGroup, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
+import { DataTable, picture_column, type RowGroup, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { getAllPlaylists, createPlaylist } from '../../db/playlists'
 import { playlists_watch } from '../../db/watches'
 import { isPersonalPlaylist, type AnyPlaylist } from '../../types'
@@ -18,6 +18,7 @@ const playlist_link = (playlist: AnyPlaylist) =>
 const author = (playlist: AnyPlaylist) => ('author' in playlist ? playlist.author : '')
 
 const columns: TableColumn<AnyPlaylist>[] = [
+  picture_column<AnyPlaylist>({ label: 'Thumbnail', src: playlist => ('thumbnail' in playlist && playlist.thumbnail) || playlist.videos[0]?.thumbnail, shape: 'thumbnail' }),
   { label: 'Title', cell: playlist => playlist.title, text: playlist => playlist.title, sort: playlist => playlist.title.toLowerCase() },
   { label: 'Videos', cell: playlist => video_count(playlist.videos.length), text: playlist => video_count(playlist.videos.length), sort: playlist => playlist.videos.length },
   { label: 'Author', cell: author, text: author },
@@ -35,7 +36,6 @@ export default function Playlists() {
   const [view, setView] = use_pref<TableView>('x-stream-playlists-view', 'grid', is_view)
 
   const grid = useMemo(() => ({
-    image: (playlist: AnyPlaylist) => ('thumbnail' in playlist && playlist.thumbnail) || playlist.videos[0]?.thumbnail,
     href: playlist_link,
     view,
     on_view_change: setView,

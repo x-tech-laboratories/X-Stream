@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
 import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
-import { DataTable, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
+import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { Age } from '@x-tech-laboratories/x-app/web/react/time'
 import { getSubscriptions, getWatchCounts, unsubscribe } from '../../db/index'
 import { history_watch } from '../../db/watches'
@@ -83,6 +83,7 @@ export default function Channels() {
     group.groups.filter(each => each.channel_ids.includes(sub.channelId)).map(each => each.name).join(', ')
 
   const columns: TableColumn<Subscription>[] = [
+    picture_column<Subscription>({ label: 'Avatar', src: sub => sub.avatar, shape: 'avatar', name: sub => sub.channelName }),
     { label: 'Name', cell: sub => sub.channelName, text: sub => sub.channelName, sort: sub => sub.channelName.toLowerCase() },
     { label: 'Groups', cell: group_names, text: group_names },
     { label: 'Watched', cell: sub => <span title={status_title(sub)}>{status(sub)}</span>, text: status, sort: sub => ['Unwatched', 'Watched some', 'All watched'].indexOf(status(sub)) },
@@ -94,7 +95,6 @@ export default function Channels() {
   )
 
   const grid = useMemo(() => ({
-    image: (sub: Subscription) => sub.avatar,
     href: channel_link,
     actions,
     view,
