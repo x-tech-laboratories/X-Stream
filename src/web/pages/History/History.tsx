@@ -4,7 +4,7 @@ import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
 import { ProgressBar } from '@x-tech-laboratories/x-app/web/react/progress'
 import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
-import { DataTable, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
+import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { Age } from '@x-tech-laboratories/x-app/web/react/time'
 import { getHistory, removeFromHistory, clearHistory } from '../../db/index'
 import { history_watch } from '../../db/watches'
@@ -22,6 +22,7 @@ const status = (entry: WatchHistoryEntry) => video_status(true, entry.progress, 
 const times = (entry: WatchHistoryEntry) => (entry.watchCount > 1 ? `${entry.watchCount}×` : '')
 
 const columns: TableColumn<WatchHistoryEntry>[] = [
+  picture_column<WatchHistoryEntry>({ label: 'Thumbnail', src: entry => thumbnailUrl(entry.thumbnail, entry.videoId), shape: 'thumbnail' }),
   { label: 'Title', cell: entry => entry.title, text: entry => entry.title, sort: entry => entry.title.toLowerCase() },
   { label: 'Channel', id: 'channel', cell: entry => <a href={`#/channel/${encodeURIComponent(entry.channelId)}`}>{entry.channelName}</a>, text: entry => entry.channelName, sort: entry => entry.channelName.toLowerCase() },
   { label: 'Watched', id: 'watched', cell: entry => <Age epoch={Date.parse(entry.watchedAt) / 1000} />, text: entry => entry.watchedAt.slice(0, 10), sort: entry => entry.watchedAt },
@@ -55,7 +56,6 @@ export default function History() {
   }
 
   const grid = useMemo(() => ({
-    image: (entry: WatchHistoryEntry) => thumbnailUrl(entry.thumbnail, entry.videoId),
     href: (entry: WatchHistoryEntry) => `#/watch/${entry.videoId}`,
     corner: (entry: WatchHistoryEntry) => video_length(entry.duration),
     below: (entry: WatchHistoryEntry) => status(entry) === 'In progress'

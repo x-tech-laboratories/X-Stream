@@ -6,7 +6,7 @@ import { Avatar, MediaGrid, MediaTile } from '@x-tech-laboratories/x-app/web/rea
 import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
 import { ProgressBar } from '@x-tech-laboratories/x-app/web/react/progress'
-import { DataTable, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
+import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { Empty, Loaded, Skeleton, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { pluginManager } from '../../plugins/manager'
 import type { ChannelInfo, SearchResult, ChannelPlaylist } from '../../plugins/types'
@@ -151,6 +151,7 @@ function ChannelVideos({ channelId, options }: { channelId: string; options: Vid
   const status = (video: SearchResult) => video_status(progress.has(video.videoId), progress.get(video.videoId), video.duration)
 
   const columns = useMemo((): TableColumn<SearchResult>[] => [
+    picture_column<SearchResult>({ label: 'Thumbnail', src: video => video.thumbnail, shape: 'thumbnail' }),
     { label: 'Title', cell: video => video.title, text: video => video.title, sort: video => video.title.toLowerCase() },
     { label: 'Published', cell: video => video.publishedText ?? '', text: video => video.publishedText ?? '', sort: video => -age_seconds(video), groupable: false },
     { label: 'Views', cell: video => video.viewCountText ?? '', text: video => video.viewCountText ?? '', sort: video => view_count(video), groupable: false },
@@ -159,7 +160,6 @@ function ChannelVideos({ channelId, options }: { channelId: string; options: Vid
   ], [progress])
 
   const grid = useMemo(() => ({
-    image: (video: SearchResult) => video.thumbnail,
     href: (video: SearchResult) => `#/watch/${video.videoId}`,
     corner: (video: SearchResult) => video_length(video.duration),
     dimmed: (video: SearchResult) => watched_style === 'dim' && status(video) !== 'Unwatched',

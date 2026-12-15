@@ -3,7 +3,7 @@ import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
 import { ProgressBar } from '@x-tech-laboratories/x-app/web/react/progress'
 import { Empty, Skeleton, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
-import { DataTable, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
+import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { getSubscriptions, getSettings, getHistory, getAllCachedChannelVideos, getStaleChannelIds } from '../../db/index'
 import { history_watch } from '../../db/watches'
 import { refreshChannelVideos } from '../../services/videoCache'
@@ -99,6 +99,7 @@ export default function Subscriptions() {
   const status = (video: FeedVideo) => video_status(progress.has(video.videoId), progress.get(video.videoId), video.duration)
 
   const columns = useMemo((): TableColumn<FeedVideo>[] => [
+    picture_column<FeedVideo>({ label: 'Thumbnail', src: video => video.thumbnail, shape: 'thumbnail' }),
     { label: 'Title', cell: video => video.title, text: video => video.title, sort: video => video.title.toLowerCase() },
     { label: 'Channel', id: 'channel', cell: video => <a href={`#/channel/${encodeURIComponent(video.channel.channelId)}`}>{video.channel.channelName}</a>, text: video => video.channel.channelName, sort: video => video.channel.channelName.toLowerCase() },
     { label: 'Published', id: 'published', cell: video => video.publishedText ?? '', text: video => video.publishedText ?? '', sort: video => -age_seconds(video), groupable: false },
@@ -108,7 +109,6 @@ export default function Subscriptions() {
   ], [progress])
 
   const grid = useMemo(() => ({
-    image: (video: FeedVideo) => video.thumbnail,
     href: (video: FeedVideo) => `#/watch/${video.videoId}`,
     corner: (video: FeedVideo) => video_length(video.duration),
     dimmed: (video: FeedVideo) => style === 'dim' && status(video) !== 'Unwatched',
