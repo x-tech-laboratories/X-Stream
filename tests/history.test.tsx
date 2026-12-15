@@ -59,3 +59,12 @@ describe('History page', () => {
     expect(await screen.findByText('No watch history yet.')).toBeInTheDocument()
   })
 })
+
+describe('History page statuses', () => {
+  it('says a part-watched video is in progress and shows how far in', async () => {
+    getHistory.mockResolvedValue([{ ...entry, duration: 600, progress: 120 }])
+    renderHistory()
+    expect(await screen.findByText(/In progress/)).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: /Watched 2:00 of 10:00/ })).toBeInTheDocument()
+  })
+})

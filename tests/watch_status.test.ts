@@ -19,3 +19,13 @@ describe('a channel\'s watch status', () => {
     expect(watch_status(40, 35)).toBe('All watched')
   })
 })
+
+describe('a video\'s watch status', () => {
+  it('is unwatched, in progress where it would resume, or watched', async () => {
+    const { video_status } = await import('../src/web/utils/video_status')
+    expect(video_status(false)).toBe('Unwatched')
+    expect(video_status(true, 120, 600)).toBe('In progress')
+    expect(video_status(true, 0, 600)).toBe('Watched')
+    expect(video_status(true, 595, 600)).toBe('Watched')
+  })
+})
