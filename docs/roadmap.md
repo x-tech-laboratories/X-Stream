@@ -5,8 +5,8 @@ Where X-Stream is heading. Each piece of work is a GitHub issue; this page names
 ## Pages drawn by X-App
 
 Every list page is one X-App `DataTable`. What remains is the markup X-Stream still draws itself: a channel's Playlists
-and Channels tabs, the watch page's head and description, the comments, the Settings sections, the playlist rename form,
-and the unused `VideoCard` and CSS. Some of it waits on X-App: tick filters, exact values apart from their shown text,
+and Channels tabs, the watch page's head and description, the comments, the Settings sections, the playlist rename form.
+Some of it waits on X-App: tick filters, exact values apart from their shown text,
 square tile pictures, a sidebar list's own filter, a comment thread widget.
 
 ## Data as X-App entities

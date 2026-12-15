@@ -8,7 +8,7 @@ import { getSubscriptions, getSettings, getHistory, getAllCachedChannelVideos, g
 import { history_watch } from '../../db/watches'
 import { refreshChannelVideos } from '../../services/videoCache'
 import PageLayout from '../../components/PageLayout'
-import { video_length, video_menu_items } from '../../components/VideoCard/VideoCard'
+import { video_length, video_menu_items } from '../../utils/video'
 import { video_status, video_statuses } from '../../utils/video_status'
 import { age_seconds } from '../../utils/age'
 import GroupChoice, { use_active_group } from '../../components/GroupChoice'
