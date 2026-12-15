@@ -73,9 +73,10 @@ token by running YouTube's script in the page, and the adapter sends each segmen
 `src/web/main.tsx` starts the video source plugins, then X-App's `render_app`, which draws the sign-in or Connections,
 the shell and Settings, and routes by the URL's hash: Subscriptions, Channels, Playlists and History in the sidebar, and
 `#/watch/<id>`, `#/channel/<id>`, `#/search/<query>`, `#/playlist/<id>` (`#/playlist/yt/<id>` for a saved YouTube
-playlist) and `#/changes` from links. The page an empty route opens is the setting `stream.startup_page`, and `#/search` with no query lists past searches. The top bar's
+playlist), `#/changes` and `#/groups` from links. The page an empty route opens is the setting `stream.startup_page`, and `#/search` with no query lists past searches. The top bar's
 search opens a pasted video or channel link and searches for anything else; the subscribed channels sit under the
-sidebar's rows, narrowed with the Subscriptions and Channels pages to the channel group chosen there. The watch page
+sidebar's rows on X-App's `TagSidebar`, under a folding heading per channel group and Other channels for the rest;
+dragging a channel to another heading moves it to that group. The watch page
 starts a video where it was left and saves the playhead as it plays (`src/web/services/resume.ts`). Settings holds
 X-Stream's own sections under General: how watched videos show, the startup page, resuming and remembering searches,
 the YouTube cookie, the FreeTube import where this computer's daemon reads FreeTube's data, and the video sources.

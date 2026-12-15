@@ -1,8 +1,8 @@
-// X-Stream's pages on the base app: the page the setting names opens first, the subscribed channels sit under the
-// sidebar's rows, and the top bar's search opens a pasted link or searches.
+// X-Stream's pages on the base app: the page the setting names opens first, the subscribed channels sit under their
+// groups in the sidebar, and the top bar's search opens a pasted link or searches.
 
 import { describe, it, expect, afterEach } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppView } from '@x-tech-laboratories/x-app/app/web/app_page'
 
@@ -23,15 +23,24 @@ function show(): void {
 }
 
 describe('X-Stream on the base app', () => {
-  it('opens on the startup page the settings name, with the subscribed channels in the sidebar', async () => {
+  it('opens on the startup page the settings name, with the subscribed channels under their groups in the sidebar', async () => {
     memory_store()
     await api().set_setting('stream.startup_page', 'history')
     await api().subscribe_channel('UC1', 'Cool Channel', null)
+    await api().subscribe_channel('UC2', 'Music Channel', null)
+    const music = await api().create_group('Music')
+    await api().set_channel_groups('UC2', [music.id])
 
     show()
 
     expect(await screen.findByText('No watch history yet.')).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: /Cool Channel/ })).toHaveAttribute('href', '#/channel/UC1')
+    const sidebar = within(await screen.findByRole('navigation', { name: 'Channels' }))
+    expect(await sidebar.findByText('Music')).toBeInTheDocument()
+    expect(sidebar.getByText('Other channels')).toBeInTheDocument()
+    await act(async () => {
+      await userEvent.click(sidebar.getByText('Cool Channel'))
+    })
+    expect(window.location.hash).toBe('#/channel/UC1')
   })
 
   it('opens a pasted video link, and searches for anything else', async () => {

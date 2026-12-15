@@ -1,37 +1,75 @@
-// What X-Stream shows around its pages: the subscribed channels under the sidebar's rows, and the search in the top bar,
+// What X-Stream shows around its pages: the subscribed channels under their groups in the sidebar, and the search in the top bar,
 // which opens a pasted video or channel link, searches for anything else and offers past searches.
 
 import { useEffect } from 'react'
 import type { AppChrome } from '@x-tech-laboratories/x-app/app/web/app_page'
 import { SearchBox } from '@x-tech-laboratories/x-app/web/react/controls'
-import { Avatar } from '@x-tech-laboratories/x-app/web/react/media'
+import { TagSidebar } from '@x-tech-laboratories/x-app/web/react/tag_sidebar'
 import { use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { link } from '@x-tech-laboratories/x-app/web/router'
 import { parseVideoId, parseChannelUrl } from '../../utils/youtube'
-import { getSearches, getSubscriptions, subscribe } from '../../db/index'
-import { subscriptions_watch } from '../../db/watches'
+import { getGroups, getSearches, getSubscriptions, setChannelGroups, subscribe } from '../../db/index'
+import { groups_watch, subscriptions_watch } from '../../db/watches'
 import { downloadAvatar } from '../../utils/avatar'
 import { getChannelInfoCached } from '../../services/metadata'
 import { can_reach_youtube } from '../../utils/youtube_fetch'
-import { use_active_group } from '../GroupChoice'
 import type { Subscription } from '../../types'
+import type { ChannelGroup } from '../../../shared/library/types'
 
 // ============================================================================
 // Sidebar
 // ============================================================================
 
-function Channels({ subscriptions }: { subscriptions: Subscription[] }) {
+const UNGROUPED = 'ungrouped'
+
+// A channel's row under one of its groups; a channel in two groups shows under both.
+const row_id = (group_id: string, channel_id: string) => `${group_id}/${channel_id}`
+
+// The subscribed channels under their groups, on X-App's TagSidebar: a group folds, a channel opens its page, and
+// dragging a channel to another group moves it there.
+function Channels({ subscriptions, groups }: { subscriptions: Subscription[]; groups: ChannelGroup[] }) {
   if (subscriptions.length === 0) return null
+  const grouped = new Set(groups.flatMap(group => group.channel_ids))
+  const by_id = new Map(subscriptions.map(sub => [sub.channelId, sub]))
+  const sidebar_groups = [
+    ...groups.map((group, position) => ({ id: group.id, name: group.name, position })),
+    ...(subscriptions.some(sub => !grouped.has(sub.channelId)) ? [{ id: UNGROUPED, name: 'Other channels', position: groups.length }] : []),
+  ]
+  const tags = [
+    ...groups.flatMap(group => group.channel_ids.filter(id => by_id.has(id)).map((id, position) => ({ id: row_id(group.id, id), group_id: group.id, parent_id: null, name: by_id.get(id)!.channelName, color: null, icon: null, position }))),
+    ...subscriptions.filter(sub => !grouped.has(sub.channelId)).map((sub, position) => ({ id: row_id(UNGROUPED, sub.channelId), group_id: UNGROUPED, parent_id: null, name: sub.channelName, color: null, icon: null, position })),
+  ]
+  const channel_of = (tag: { id: string }) => tag.id.slice(tag.id.indexOf('/') + 1)
+  const groups_of = (channel_id: string) => groups.filter(group => group.channel_ids.includes(channel_id)).map(group => group.id)
+
   return (
-    <div className="sidebar-subs" role="group" aria-labelledby="sidebar-subs-label">
-      <p className="sidebar-subs-label" id="sidebar-subs-label">Channels</p>
-      {subscriptions.map(subscription => (
-        <a key={subscription.channelId} href={link(['channel', subscription.channelId])} className="sidebar-sub">
-          <Avatar src={subscription.avatar} name={subscription.channelName} size="small" />
-          <span className="sidebar-sub-name">{subscription.channelName}</span>
-        </a>
-      ))}
-    </div>
+    <TagSidebar
+      groups={sidebar_groups}
+      tags={tags}
+      selected_ids={new Set()}
+      collapsed_pref="x-stream-sidebar-groups"
+      label="Channels"
+      tree_label="Channels"
+      new_group_label="New channel group"
+      on_select_tag={tag => { location.hash = link(['channel', channel_of(tag)]) }}
+      on_add_group={() => { location.hash = link(['groups']) }}
+      on_edit_group={() => { location.hash = link(['groups']) }}
+      on_delete_group={() => { location.hash = link(['groups']) }}
+      on_move_group={() => {}}
+      on_quick_add_tag={(spot, name) => {
+        const sub = subscriptions.find(each => each.channelName.toLowerCase() === name.trim().toLowerCase())
+        if (sub && spot.group_id !== UNGROUPED) void setChannelGroups(sub.channelId, [...new Set([...groups_of(sub.channelId), spot.group_id])])
+      }}
+      on_edit_tag={tag => { location.hash = link(['channel', channel_of(tag)]) }}
+      on_delete_tag={tag => {
+        if (tag.group_id !== UNGROUPED) void setChannelGroups(channel_of(tag), groups_of(channel_of(tag)).filter(id => id !== tag.group_id))
+      }}
+      on_move_tag={(tag, _parent, _position, group_id) => {
+        const channel = channel_of(tag)
+        const kept = groups_of(channel).filter(id => id !== tag.group_id)
+        void setChannelGroups(channel, group_id === UNGROUPED ? kept : [...new Set([...kept, group_id])])
+      }}
+    />
   )
 }
 
@@ -96,7 +134,7 @@ function use_avatar_refresh(): void {
 
 export function use_chrome(): AppChrome {
   const subscriptions = use_resource(getSubscriptions, [], { watch: subscriptions_watch })
-  const group = use_active_group()
+  const groups = use_resource(getGroups, [], { watch: groups_watch })
   use_avatar_refresh()
-  return { sidebar: <Channels subscriptions={(subscriptions.data ?? []).filter(sub => group.shows(sub.channelId))} />, tools: <TopbarSearch /> }
+  return { sidebar: <Channels subscriptions={subscriptions.data ?? []} groups={groups.data ?? []} />, tools: <TopbarSearch /> }
 }
