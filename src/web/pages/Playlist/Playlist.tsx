@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { confirm_dialog } from '@x-tech-laboratories/x-app/web/react/dialog'
-import { RowActions } from '@x-tech-laboratories/x-app/web/react/layout'
-import { MediaGrid, MediaTile } from '@x-tech-laboratories/x-app/web/react/media'
+import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
+import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
+import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { Age } from '@x-tech-laboratories/x-app/web/react/time'
 import {
@@ -14,7 +15,7 @@ import { pluginManager } from '../../plugins/manager'
 import type { PlaylistVideo, PersonalPlaylist, SubscribedPlaylist } from '../../types'
 import PageLayout from '../../components/PageLayout'
 import { HistoryButton } from '@x-tech-laboratories/x-app/app/web/item_history'
-import { video_length } from '../../components/VideoCard/VideoCard'
+import { video_length, video_menu_items } from '../../components/VideoCard/VideoCard'
 
 type Found =
   | { kind: 'personal'; doc: PersonalPlaylist }
@@ -30,6 +31,25 @@ async function load_playlist(playlistId: string, subscribed: boolean): Promise<F
   return doc ? { kind: 'personal', doc } : { kind: 'missing' }
 }
 
+const is_view = (value: unknown): value is TableView => value === 'grid' || value === 'table' || value === 'cards'
+
+// The video a drag moved and where to: the first place the orders differ holds either the moved video or the one after it.
+export function moved_video(before: PlaylistVideo[], after: PlaylistVideo[]): { video: PlaylistVideo; to: number } | null {
+  const at = after.findIndex((video, index) => video !== before[index])
+  if (at < 0) return null
+  const video = after[at] === before[at + 1] ? before[at] : after[at]
+  return { video, to: after.indexOf(video) }
+}
+
+const columns: TableColumn<PlaylistVideo>[] = [
+  picture_column<PlaylistVideo>({ label: 'Thumbnail', src: video => video.thumbnail, shape: 'thumbnail' }),
+  { label: 'Title', cell: video => video.title, text: video => video.title, sortable: false },
+  { label: 'Channel', id: 'channel', cell: video => <a href={`#/channel/${encodeURIComponent(video.channelId)}`}>{video.channelName}</a>, text: video => video.channelName, sortable: false },
+  { label: 'Views', cell: video => video.viewCountText ?? '', text: video => video.viewCountText ?? '', sortable: false, groupable: false },
+  { label: 'Published', cell: video => video.publishedText ?? '', text: video => video.publishedText ?? '', sortable: false, groupable: false },
+  { label: 'Length', cell: video => video_length(video.duration) ?? '', text: () => '', sortable: false, tile: false },
+]
+
 function video_count(count: number): string {
   return `${count} ${count === 1 ? 'video' : 'videos'}`
 }
@@ -40,6 +60,7 @@ export default function Playlist({ playlistId, subscribed = false }: { playlistI
   const [refreshing, setRefreshing] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [draftTitle, setDraftTitle] = useState('')
+  const [view, setView] = use_pref<TableView>('x-stream-playlist-view', 'cards', is_view)
 
   async function handleRefresh() {
     const plugin = pluginManager.getActive()
@@ -110,28 +131,30 @@ export default function Playlist({ playlistId, subscribed = false }: { playlistI
             {videos.length === 0
               ? <Empty title={isPersonal ? 'No videos yet.' : 'This playlist is empty.'} hint={isPersonal ? "Add some from a video's menu." : undefined} />
               : (
-                <MediaGrid rows label="Videos">
-                  {videos.map((video, index) => (
-                    <MediaTile
-                      key={video.videoId}
-                      lead={index + 1}
-                      title={video.title}
-                      href={`#/watch/${video.videoId}`}
-                      image={video.thumbnail}
-                      corner={video_length(video.duration)}
-                      lines={[video.channelName, [video.viewCountText, video.publishedText].filter(Boolean).join(' · ')]}
-                      actions={isPersonal && (
-                        <RowActions
-                          index={index}
-                          count={videos.length}
-                          on_move={(_, to) => void reorderPlaylist(playlistId, video.videoId, to)}
-                          on_remove={() => void removeFromPlaylist(playlistId, video.videoId)}
-                          remove_label={`Remove ${video.title} from playlist`}
-                        />
-                      )}
-                    />
-                  ))}
-                </MediaGrid>
+                <DataTable
+                  caption="Playlist"
+                  remember="playlist"
+                  columns={columns}
+                  rows={videos}
+                  row_key={video => video.videoId}
+                  search
+                  grid={{
+                    cards: true,
+                    href: video => `#/watch/${video.videoId}`,
+                    lead: (_video, index) => index + 1,
+                    corner: video => video_length(video.duration),
+                    actions: video => <MenuButton label={`Options for ${video.title}`} items={() => [
+                      ...video_menu_items(video),
+                      ...(isPersonal ? [{ label: 'Remove from playlist', run: () => void removeFromPlaylist(playlistId, video.videoId), danger: true, separator_before: true }] : []),
+                    ]} />,
+                    view,
+                    on_view_change: setView,
+                  }}
+                  on_reorder={isPersonal ? reordered => { const moved = moved_video(videos, reordered); if (moved) void reorderPlaylist(playlistId, moved.video.videoId, moved.to) } : undefined}
+                  on_remove={isPersonal ? video => void removeFromPlaylist(playlistId, video.videoId) : undefined}
+                  row_label={video => video.title}
+                  on_row_click={video => { location.hash = `#/watch/${video.videoId}` }}
+                />
               )}
           </PageLayout>
         )
