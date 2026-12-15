@@ -259,14 +259,14 @@ function ChannelView({ channelId }: { channelId: string }) {
             title={channel.name}
             subtitle={<ChannelBadges info={channel} />}
             icon={channel.avatar ? <Avatar src={channel.avatar} name={channel.name} size="large" /> : undefined}
-            actions={
+            actions={<>
+              {subscribed && <ChannelGroups channelId={channel.channelId} channelName={channel.name} />}
               <button type="button" className={subscribed ? undefined : 'accent solid'} onClick={toggleSubscribe}>
                 {subscribed ? 'Subscribed' : 'Subscribe'}
               </button>
-            }
+            </>}
             banner={channel.banner}
             extra={<>
-              {subscribed && <ChannelGroups channelId={channel.channelId} channelName={channel.name} />}
               {channel.description && (
                 <Section title="About" level={4} fold={{ open: aboutOpen, on_toggle: () => setAboutOpen(open => !open) }}>
                   <p className="channel-description">{channel.description}</p>

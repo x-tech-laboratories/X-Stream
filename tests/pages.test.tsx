@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ContextMenus } from '@x-tech-laboratories/x-app/web/react/menus'
 import userEvent from '@testing-library/user-event'
 import Subscriptions from '../src/web/pages/Channels'
@@ -416,16 +416,23 @@ describe('Channel page', () => {
     expect(screen.getByText('4M')).toBeInTheDocument()
   })
 
-  it("puts a subscribed channel in groups from its page, making a new one by name", async () => {
+  it('puts a subscribed channel in groups from the tag field before Subscribe, making a new one by name', async () => {
     mockIsSubscribed.mockResolvedValueOnce(true)
+    vi.mocked(getGroups).mockResolvedValue([
+      { id: 'g1', name: 'Music', created_at: '', channel_ids: ['UCuAXFkgsw1L7xaCfnd5JJOw'] },
+      { id: 'g2', name: 'Science', created_at: '', channel_ids: [] },
+    ])
     renderChannel('UCuAXFkgsw1L7xaCfnd5JJOw')
-    const field = await screen.findByRole('combobox', { name: 'Groups for Rick Astley' })
+    const field = within(await screen.findByRole('group', { name: 'Groups for Rick Astley' }))
+    expect(await field.findByText('Music')).toBeInTheDocument()
 
-    await userEvent.type(field, 'Music')
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await userEvent.click(field.getByRole('combobox'))
+    await userEvent.click(await screen.findByRole('option', { name: /Science/ }))
+    await waitFor(() => expect(vi.mocked(setChannelGroups)).toHaveBeenCalledWith('UCuAXFkgsw1L7xaCfnd5JJOw', ['g1', 'g2']))
 
-    expect(vi.mocked(createGroup)).toHaveBeenCalledWith('Music')
-    expect(vi.mocked(setChannelGroups)).toHaveBeenCalledWith('UCuAXFkgsw1L7xaCfnd5JJOw', ['id-Music'])
+    await userEvent.type(field.getByRole('combobox'), 'Talks{Enter}')
+    await waitFor(() => expect(vi.mocked(createGroup)).toHaveBeenCalledWith('Talks'))
+    vi.mocked(getGroups).mockResolvedValue([])
   })
 
   it('shows Subscribe button when not subscribed', async () => {
