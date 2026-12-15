@@ -1,27 +1,26 @@
 # Roadmap
 
-## Code
+Where X-Stream is heading. Each piece of work is a GitHub issue; this page names the themes.
 
-### Index checks
+## Pages drawn by X-App
 
-Turn on TypeScript's `noUncheckedIndexedAccess`, which X-App's settings use and X-Stream was written without; the
-tsconfigs in `config/` turn it off for now.
+Every list page is one X-App `DataTable`. What remains is the markup X-Stream still draws itself: a channel's Playlists
+and Channels tabs, the watch page's head and description, the comments, the Settings sections, the playlist rename form,
+and the unused `VideoCard` and CSS. Some of it waits on X-App: tick filters, exact values apart from their shown text,
+square tile pictures, a sidebar list's own filter, a comment thread widget.
 
-### Shaka 5
+## Data as X-App entities
 
-shaka-player 5 sends the SABR adapter's segment requests before its request filter has rewritten their `sabr://`
-address, so playback fails with error 1000; X-Stream stays on 4.16, and dependabot leaves its major alone. Move the
-adapter (`src/web/services/shakaAdapter.ts`) to Shaka 5's request flow, following googlevideo's own Shaka example.
+Channel groups and playlists become X-App entities, so their pages and forms come from the entity's spec.
 
-### Channel on the watch page
+## Playback
 
-For some videos (seen with WUvTyaaNkzM) the youtube.js plugin's `getVideoInfo` gives an empty `channelId`, since
-`raw.channel_id` is missing and it falls back to `''` (`src/web/plugins/youtubejs/index.ts`). The watch page then
-links the channel to `#/channel/` and shows Subscribe even for a subscribed channel. Find where innertube puts the
-channel id for these videos and fall back to it.
+The SABR adapter moves to Shaka 5, and a video's channel is found even when youtube.js gives none.
 
 ## Features
 
-- OPML or CSV export of the subscriptions, and an export of the watch history.
-- Privacy mode, keeping no watch history.
-- A default quality.
+Exporting subscriptions and watch history, a privacy mode with no history, and a default quality.
+
+## Code
+
+TypeScript's `noUncheckedIndexedAccess`, as X-App uses.
