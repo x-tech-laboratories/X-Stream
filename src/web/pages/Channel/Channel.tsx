@@ -267,7 +267,7 @@ function ChannelView({ channelId }: { channelId: string }) {
             extra={<>
               {subscribed && <ChannelGroups channelId={channel.channelId} channelName={channel.name} />}
               {channel.description && (
-                <Section title="About" level={3} fold={{ open: aboutOpen, on_toggle: () => setAboutOpen(open => !open) }}>
+                <Section title="About" level={4} fold={{ open: aboutOpen, on_toggle: () => setAboutOpen(open => !open) }}>
                   <p className="channel-description">{channel.description}</p>
                 </Section>
               )}
