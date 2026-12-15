@@ -188,6 +188,37 @@ describe('Search page', () => {
     expect(links.some(l => l.getAttribute('href') === '#/channel/ch1')).toBe(true)
   })
 
+  it('shows how far a half-watched result was played', async () => {
+    vi.mocked(getHistory).mockResolvedValueOnce([{ videoId: 'abc123', progress: 60 } as Awaited<ReturnType<typeof getHistory>>[number]])
+    renderSearch('cool video')
+    expect(await screen.findByRole('progressbar', { name: 'Watched 1:00 of 2:00' })).toBeInTheDocument()
+  })
+
+  it('narrows the results to those matching the filter', async () => {
+    renderSearch('cool video')
+    await screen.findByText('Cool Video')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter these results' }), 'another')
+    await waitFor(() => expect(screen.queryByText('Cool Video')).not.toBeInTheDocument())
+    expect(screen.getByText('Another Video')).toBeInTheDocument()
+  })
+
+  it('lists the channels found under the Channels tab, each linking to its page', async () => {
+    const { pluginManager } = await import('../src/web/plugins/manager')
+    const plugin = pluginManager.getActive() as unknown as { searchChannels?: unknown }
+    plugin.searchChannels = vi.fn().mockResolvedValue([{ channelId: 'UCx', name: 'Rick Astley', handle: '@rick', avatar: '', subscriberCountText: '4M subscribers' }])
+    renderSearch('rick')
+    await userEvent.click(await screen.findByRole('button', { name: 'Channels' }))
+    expect(await screen.findByText('Rick Astley')).toBeInTheDocument()
+    expect(screen.getAllByRole('link').some(l => l.getAttribute('href') === '#/channel/UCx')).toBe(true)
+    delete plugin.searchChannels
+  })
+
+  it('says so when no channel matches', async () => {
+    renderSearch('nobody')
+    await userEvent.click(await screen.findByRole('button', { name: 'Channels' }))
+    expect(await screen.findByText('No channels for "nobody".')).toBeInTheDocument()
+  })
+
   it('shows error message when search fails', async () => {
     const { pluginManager } = await import('../src/web/plugins/manager')
     vi.mocked(pluginManager.getActive().search).mockRejectedValueOnce(new Error('Network error'))

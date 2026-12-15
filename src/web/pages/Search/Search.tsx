@@ -1,66 +1,98 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Chip, Chips } from '@x-tech-laboratories/x-app/web/react/badges'
 import { Tabs } from '@x-tech-laboratories/x-app/web/react/layout'
-import { MediaGrid, MediaTile } from '@x-tech-laboratories/x-app/web/react/media'
+import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
+import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
+import { ProgressBar } from '@x-tech-laboratories/x-app/web/react/progress'
+import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { link } from '@x-tech-laboratories/x-app/web/router'
 import { pluginManager } from '../../plugins/manager'
-import { clearSearches, getSettings, getSearches, getWatchedVideoIds, recordSearch, removeSearch } from '../../db/index'
+import { clearSearches, getHistory, getSettings, getSearches, recordSearch, removeSearch } from '../../db/index'
 import { history_watch, searches_watch } from '../../db/watches'
 import { formatViews } from '../../utils/format'
-import ChannelCard from '../../components/ChannelCard'
 import PageLayout from '../../components/PageLayout'
-import { video_length } from '../../components/VideoCard/VideoCard'
-import type { SearchResult } from '../../plugins/types'
+import { video_length, video_menu_items } from '../../components/VideoCard/VideoCard'
+import { video_status, video_statuses } from '../../utils/video_status'
+import { age_seconds, view_count } from '../../utils/age'
+import type { ChannelSearchResult, SearchResult } from '../../plugins/types'
 
 type SearchTab = 'videos' | 'channels'
 
+// Where each watched video was left, and how watched videos show.
 async function load_watched() {
-  const [settings, ids] = await Promise.all([getSettings(), getWatchedVideoIds()])
-  return { style: settings.watchedVideoStyle ?? 'normal', ids }
+  const [settings, history] = await Promise.all([getSettings(), getHistory()])
+  return { style: settings.watchedVideoStyle ?? 'normal', progress: new Map(history.map(entry => [entry.videoId, entry.progress])) }
 }
 
 // ============================================================================
 // Results
 // ============================================================================
 
+const is_view = (value: unknown): value is TableView => value === 'grid' || value === 'table' || value === 'cards'
+
+// YouTube writes the views itself; a raw count is formatted only when it does not.
+const views = (result: SearchResult) => result.viewCountText ?? (result.viewCount !== undefined ? formatViews(result.viewCount) : '')
+
 function VideoResults({ query }: { query: string }) {
   const results = use_resource(async () => pluginManager.getActive().search(query), [query])
   const watched = use_resource(load_watched, [], { watch: history_watch })
-
+  const [view, setView] = use_pref<TableView>('x-stream-search-view', 'cards', is_view)
   const style = watched.data?.style ?? 'normal'
-  const watched_ids = watched.data?.ids ?? new Set<string>()
-  const shown = (found: SearchResult[]) => style === 'hide' ? found.filter(result => !watched_ids.has(result.videoId)) : found
+  const progress = watched.data?.progress ?? new Map<string, number>()
+  const status = (result: SearchResult) => video_status(progress.has(result.videoId), progress.get(result.videoId), result.duration)
+
+  const columns = useMemo((): TableColumn<SearchResult>[] => [
+    picture_column<SearchResult>({ label: 'Thumbnail', src: result => result.thumbnail, shape: 'thumbnail' }),
+    { label: 'Title', cell: result => result.title, text: result => result.title, sort: result => result.title.toLowerCase() },
+    { label: 'Channel', id: 'channel', cell: result => <a href={`#/channel/${encodeURIComponent(result.channelId)}`}>{result.channelName}</a>, text: result => result.channelName, sort: result => result.channelName.toLowerCase() },
+    { label: 'Views', cell: views, text: views, sort: result => view_count(result), groupable: false },
+    { label: 'Published', cell: result => result.publishedText ?? '', text: result => result.publishedText ?? '', sort: result => -age_seconds(result), groupable: false },
+    { label: 'Status', cell: status, text: status, sort: result => video_statuses.indexOf(status(result)) },
+    { label: 'Length', cell: result => video_length(result.duration) ?? '', text: () => '', sort: result => result.duration, tile: false },
+  ], [progress])
+
+  const grid = useMemo(() => ({
+    cards: true,
+    href: (result: SearchResult) => `#/watch/${result.videoId}`,
+    corner: (result: SearchResult) => video_length(result.duration),
+    dimmed: (result: SearchResult) => style === 'dim' && status(result) !== 'Unwatched',
+    below: (result: SearchResult) => status(result) === 'In progress'
+      ? <ProgressBar value={Math.min(progress.get(result.videoId) ?? 0, result.duration)} max={result.duration} label={`Watched ${video_length(Math.round(progress.get(result.videoId) ?? 0))} of ${video_length(result.duration)}`} />
+      : null,
+    actions: (result: SearchResult) => <MenuButton label={`Options for ${result.title}`} items={() => video_menu_items(result)} />,
+    view,
+    on_view_change: setView,
+  }), [view, setView, progress, style])
 
   return (
     <Loaded resource={results} lines={4}>
-      {found => shown(found).length === 0
-        ? <Empty title={`No videos for "${query}".`} />
-        : (
-          <MediaGrid rows label="Videos">
-            {shown(found).map(result => {
-              // YouTube writes these itself; a raw count is formatted only when it does not.
-              const views = result.viewCountText ?? (result.viewCount !== undefined ? formatViews(result.viewCount) : undefined)
-              return (
-                <MediaTile
-                  key={result.videoId}
-                  title={result.title}
-                  href={`#/watch/${result.videoId}`}
-                  image={result.thumbnail}
-                  corner={video_length(result.duration)}
-                  dimmed={watched_ids.has(result.videoId) && style === 'dim'}
-                  lines={[
-                    <a href={`#/channel/${encodeURIComponent(result.channelId)}`}>{result.channelName}</a>,
-                    [views, result.publishedText].filter(Boolean).join(' · '),
-                  ]}
-                />
-              )
-            })}
-          </MediaGrid>
-        )}
+      {found => {
+        const shown = style === 'hide' ? found.filter(result => status(result) === 'Unwatched') : found
+        return shown.length === 0
+          ? <Empty title={`No videos for "${query}".`} />
+          : (
+            <DataTable
+              caption="Video results"
+              columns={columns}
+              rows={shown}
+              row_key={result => result.videoId}
+              search="Filter these results"
+              grid={grid}
+              on_row_click={result => { location.hash = `#/watch/${result.videoId}` }}
+            />
+          )
+      }}
     </Loaded>
   )
 }
+
+const channel_columns: TableColumn<ChannelSearchResult>[] = [
+  picture_column<ChannelSearchResult>({ label: 'Avatar', src: channel => channel.avatar, shape: 'avatar', name: channel => channel.name }),
+  { label: 'Name', cell: channel => channel.name, text: channel => channel.name, sort: channel => channel.name.toLowerCase() },
+  { label: 'Handle', cell: channel => channel.handle ?? '', text: channel => channel.handle ?? '' },
+  { label: 'Subscribers', cell: channel => channel.subscriberCountText ?? '', text: channel => channel.subscriberCountText ?? '', sort: channel => view_count({ viewCountText: channel.subscriberCountText }), groupable: false },
+]
 
 // Channel results are a request of their own, so they load only when their tab is opened.
 function ChannelResults({ query }: { query: string }) {
@@ -68,17 +100,27 @@ function ChannelResults({ query }: { query: string }) {
     const plugin = pluginManager.getActive()
     return plugin.searchChannels ? plugin.searchChannels(query) : []
   }, [query])
+  const [view, setView] = use_pref<TableView>('x-stream-search-channels-view', 'grid', is_view)
+  const grid = useMemo(() => ({
+    href: (channel: ChannelSearchResult) => `#/channel/${encodeURIComponent(channel.channelId)}`,
+    view,
+    on_view_change: setView,
+  }), [view, setView])
 
   return (
     <Loaded resource={results} lines={4}>
       {found => found.length === 0
         ? <Empty title={`No channels for "${query}".`} />
         : (
-          <div className="grid channel-grid" role="list" aria-label="Channels">
-            {found.map(channel => (
-              <ChannelCard key={channel.channelId} channelId={channel.channelId} name={channel.name} avatar={channel.avatar} meta={channel.subscriberCountText} />
-            ))}
-          </div>
+          <DataTable
+            caption="Channel results"
+            columns={channel_columns}
+            rows={found}
+            row_key={channel => channel.channelId}
+            search="Filter these results"
+            grid={grid}
+            on_row_click={channel => { location.hash = `#/channel/${encodeURIComponent(channel.channelId)}` }}
+          />
         )}
     </Loaded>
   )
