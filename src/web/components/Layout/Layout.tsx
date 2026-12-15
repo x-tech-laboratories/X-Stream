@@ -36,8 +36,8 @@ function Channels({ subscriptions, groups }: { subscriptions: Subscription[]; gr
     ...(subscriptions.some(sub => !grouped.has(sub.channelId)) ? [{ id: UNGROUPED, name: 'Other channels', position: groups.length }] : []),
   ]
   const tags = [
-    ...groups.flatMap(group => group.channel_ids.filter(id => by_id.has(id)).map((id, position) => ({ id: row_id(group.id, id), group_id: group.id, parent_id: null, name: by_id.get(id)!.channelName, color: null, icon: null, position }))),
-    ...subscriptions.filter(sub => !grouped.has(sub.channelId)).map((sub, position) => ({ id: row_id(UNGROUPED, sub.channelId), group_id: UNGROUPED, parent_id: null, name: sub.channelName, color: null, icon: null, position })),
+    ...groups.flatMap(group => group.channel_ids.filter(id => by_id.has(id)).map((id, position) => ({ id: row_id(group.id, id), group_id: group.id, parent_id: null, name: by_id.get(id)!.channelName, color: null, icon: null, picture: by_id.get(id)!.avatar ?? null, position }))),
+    ...subscriptions.filter(sub => !grouped.has(sub.channelId)).map((sub, position) => ({ id: row_id(UNGROUPED, sub.channelId), group_id: UNGROUPED, parent_id: null, name: sub.channelName, color: null, icon: null, picture: sub.avatar ?? null, position })),
   ]
   const channel_of = (tag: { id: string }) => tag.id.slice(tag.id.indexOf('/') + 1)
   const groups_of = (channel_id: string) => groups.filter(group => group.channel_ids.includes(channel_id)).map(group => group.id)
