@@ -1,12 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { ContextMenus } from '@x-tech-laboratories/x-app/web/react/menus'
 import userEvent from '@testing-library/user-event'
 import Subscriptions from '../src/web/pages/Channels'
 import Watch from '../src/web/pages/Watch'
 import Search from '../src/web/pages/Search'
 import Channel from '../src/web/pages/Channel'
 import { TopbarSearch } from '../src/web/components/Layout/Layout'
-import { isSubscribed, subscribe, unsubscribe, getSubscriptions, getSearches, recordSearch, removeSearch, getGroups, createGroup, setChannelGroups, saveSettings } from '../src/web/db/index'
+import { isSubscribed, subscribe, unsubscribe, getSubscriptions, getWatchCounts, getSearches, recordSearch, removeSearch, getGroups, createGroup, setChannelGroups, saveSettings } from '../src/web/db/index'
 
 // ─── Shared mocks ─────────────────────────────────────────────────────────────
 
@@ -98,6 +99,7 @@ vi.mock('../src/web/db/index', () => ({
   subscribe: vi.fn().mockResolvedValue(undefined),
   unsubscribe: vi.fn().mockResolvedValue(undefined),
   getSubscriptions: vi.fn().mockResolvedValue([]),
+  getWatchCounts: vi.fn().mockResolvedValue(new Map()),
   recordWatch: vi.fn().mockResolvedValue(0),
   saveWatchProgress: vi.fn().mockResolvedValue(undefined),
   getSearches: vi.fn().mockResolvedValue([]),
@@ -288,16 +290,26 @@ describe('Subscriptions page', () => {
     expect(link.getAttribute('href')).toBe('#/channel/UC1')
   })
 
-  it('Unsubscribe button removes the channel from the list', async () => {
+  it("Unsubscribe in a channel's menu removes it from the list", async () => {
     mockGetSubscriptions.mockResolvedValueOnce([
       { _id: 'sub-UC1', type: 'subscription', channelId: 'UC1', channelName: 'Cool Channel', subscribedAt: '2024-01-01T00:00:00Z' },
     ])
-    mockIsSubscribed.mockResolvedValue(true)
+    render(<><Subscriptions /><ContextMenus /></>, { wrapper })
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Cool Channel' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Unsubscribe', hidden: true }))
+    await waitFor(() => expect(mockUnsubscribe).toHaveBeenCalledWith('UC1'))
+    await waitFor(() => expect(screen.queryByText('Cool Channel')).not.toBeInTheDocument())
+  })
+
+  it('shows how much of each channel was watched', async () => {
+    mockGetSubscriptions.mockResolvedValueOnce([
+      { _id: 'sub-UC1', type: 'subscription', channelId: 'UC1', channelName: 'Cool Channel', subscribedAt: '2024-01-01T00:00:00Z' },
+      { _id: 'sub-UC2', type: 'subscription', channelId: 'UC2', channelName: 'Another Channel', subscribedAt: '2024-01-02T00:00:00Z' },
+    ])
+    vi.mocked(getWatchCounts).mockResolvedValueOnce(new Map([['UC2', 3]]))
     render(<Subscriptions />, { wrapper })
-    const btn = await screen.findByRole('button', { name: /unsubscribe from Cool Channel/i })
-    await userEvent.click(btn)
-    expect(mockUnsubscribe).toHaveBeenCalledWith('UC1')
-    expect(screen.queryByText('Cool Channel')).not.toBeInTheDocument()
+    expect(await screen.findByText('Unwatched')).toBeInTheDocument()
+    expect(screen.getByText('Watched some')).toBeInTheDocument()
   })
   it('narrows the channels to the group chosen, and keeps the choice on this device', async () => {
     mockGetSubscriptions.mockResolvedValueOnce([
