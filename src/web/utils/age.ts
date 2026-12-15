@@ -1,12 +1,11 @@
 // How old a video is and how often it was viewed, from YouTube's dates or its own words such as "3 weeks ago" and "1.2M views".
 
-const unit_seconds: Record<string, number> = { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800, month: 2629800, year: 31557600 }
+import { age_of_relative } from '@x-tech-laboratories/x-app/web/format'
 
 // How long ago a video came out, in seconds: from its date, or roughly from YouTube's "3 weeks ago"; unknown is Infinity.
 export function age_seconds(video: { publishedAt?: string; publishedText?: string }, now = Date.now()): number {
   if (video.publishedAt) return (now - Date.parse(video.publishedAt)) / 1000
-  const found = video.publishedText?.match(/(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago/i)
-  return found ? Number(found[1]) * unit_seconds[found[2].toLowerCase()] : Infinity
+  return (video.publishedText ? age_of_relative(video.publishedText) : undefined) ?? Infinity
 }
 
 // YouTube's "1.2M views" or "532K views" as a number; unknown is 0.
