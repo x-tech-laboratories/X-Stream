@@ -31,5 +31,5 @@ export const pages: AppPage[] = [
     active_as: 'playlists',
     view: (parts) => (parts[0] === 'yt' ? <Playlist key={`yt/${parts[1]}`} playlistId={parts[1] ?? ''} subscribed /> : <Playlist key={parts[0]} playlistId={parts[0] ?? ''} />),
   },
-  { id: 'changes', label: 'Playlist history', in_sidebar: false, active_as: 'playlists', view: () => <HistoryView subtitle="Every change to your playlists; a deleted one can be brought back." /> },
+  { id: 'changes', label: 'Playlist history', in_sidebar: false, active_as: 'playlists', view: () => <HistoryView title="Playlist history" subtitle="Every change to your playlists; a deleted one can be brought back." /> },
 ]
