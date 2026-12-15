@@ -29,8 +29,9 @@ the built-in `allChannels` profile holding every subscription.
 - The sidebar lists the channels on X-App's `TagSidebar`: a folding heading per group with its channels, a channel in
   two groups under both, and Other channels for those in none. Dragging a channel to a heading moves it to that group
   (to Other channels takes it out of its group); a heading's + adds a subscribed channel by name.
-- A subscribed channel's page shows its groups as X-App's `ChipField`. Picking a group adds the channel to it, and
-  typing a new name makes the group.
+- A subscribed channel's page shows its groups in X-App's `TagPicker`, before Subscribed: the groups as chips in one
+  box, and a list of every group with a checkbox that stays open while several are ticked. Typing a new name makes the
+  group.
 - The Channel groups page, opened from its button on the Channels page, lists each group with its channel count as
   X-App's `SpecRecords`: Add channel group and the pencil open a one-field dialog, and × deletes after asking.
 
