@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 2026-12-15
+
+- feat!: sync over libp2p on port 27791, TCP and UDP, in place of 7791; update every device together (NixOS: `syncPort`, opened by `openFirewall`)
+- feat!: one owner per install, signed in with a password alone; no other users
+- feat: link a device by comparing codes on both, from the new Sync section (X-App 0.188)
+- feat: Daemon settings, folded at the end of Settings, hold which X-Stream a window shows and what may reach it
+
 ### 2026-12-14
 
 - feat: resume a video where it was left, on any device, with how far in shown on History

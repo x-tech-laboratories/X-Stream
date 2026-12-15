@@ -57,6 +57,22 @@ A database from before X-Stream ran on X-App held every item as a JSON document 
 `sub-<channel>`. Opening one backs it up, sets the old tables aside, and moves every item, setting and playlist version
 into the tables (`src/shared/legacy.ts`); the old cookie moves into the device's own storage the first time the page asks.
 
+## Sync
+
+Each desktop daemon, Android install and server keeps the whole database and syncs with the devices it is linked with,
+through X-App's base app: the features' tables are synced, and X-Stream adds no sync of its own. Devices link with
+**Link a device**, both showing the same code, and every call between them is sealed with both devices' keys. The calls
+travel over [js-libp2p](https://libp2p.io): each daemon, the server's included, is a libp2p node on port **27791**
+(`ports.peer` in `src/app.ts`), TCP for daemons and WebRTC-Direct (UDP) for phones, whose page runs its own node and
+listens on nothing. X-App keeps every app's sync port from 10000 to 32767; `X_STREAM_PEER_PORT`, `sync_port` in the
+server's config, the NixOS module's `syncPort` (from `sync_port` in `nix/app.nix`, opened by `openFirewall`) or
+Settings move it. Devices on X-App before 0.188 synced over https on 7791 and cannot sync with these, so every device
+is updated together.
+
+A device keeps its keys and linked devices in `sync-peers.json` and its libp2p key in `sync-peer-key`, beside the
+database. `POST /api/device/get_sync_status` on the daemon's socket shows the node's addresses, each ending in
+`/p2p/` and its peer ID. An install has one owner, signed in with a password alone; there are no other users.
+
 ## YouTube
 
 youtubei.js runs in the page, and YouTube's API and video hosts send no cross-origin headers, so the page reaches them
