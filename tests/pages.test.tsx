@@ -368,6 +368,16 @@ describe('Channel page', () => {
     expect(screen.getByLabelText('Loading')).toBeInTheDocument()
   })
 
+  it("lists the channel's videos with their status", async () => {
+    const { getOrFetchChannelVideos } = await import('../src/web/services/videoCache')
+    vi.mocked(getOrFetchChannelVideos).mockResolvedValueOnce([
+      { videoId: 'v1', title: 'First Video', channelId: 'UCuAXFkgsw1L7xaCfnd5JJOw', channelName: 'Rick Astley', thumbnail: '', duration: 200, viewCountText: '1.2M views', publishedText: '3 weeks ago' },
+    ] as never)
+    renderChannel('UCuAXFkgsw1L7xaCfnd5JJOw')
+    expect(await screen.findByText('First Video')).toBeInTheDocument()
+    expect(screen.getByText(/Unwatched/)).toBeInTheDocument()
+  })
+
   it('renders channel name and subscriber count', async () => {
     renderChannel('UCuAXFkgsw1L7xaCfnd5JJOw')
     expect(await screen.findByText('Rick Astley')).toBeInTheDocument()

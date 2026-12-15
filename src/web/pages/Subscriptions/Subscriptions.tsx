@@ -10,6 +10,7 @@ import { refreshChannelVideos } from '../../services/videoCache'
 import PageLayout from '../../components/PageLayout'
 import { video_length, video_menu_items } from '../../components/VideoCard/VideoCard'
 import { video_status, video_statuses } from '../../utils/video_status'
+import { age_seconds } from '../../utils/age'
 import GroupChoice, { use_active_group } from '../../components/GroupChoice'
 import type { Subscription } from '../../types'
 import type { SearchResult } from '../../plugins/types'
@@ -24,15 +25,6 @@ type FeedVideo = SearchResult & { channel: Subscription }
 
 const is_view = (value: unknown): value is TableView => value === 'grid' || value === 'table'
 const is_group = (value: unknown): value is string | null => value === null || typeof value === 'string'
-
-const unit_seconds: Record<string, number> = { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800, month: 2629800, year: 31557600 }
-
-// How long ago a video came out, in seconds: from its date, or roughly from YouTube's "3 weeks ago"; unknown is Infinity.
-export function age_seconds(video: { publishedAt?: string; publishedText?: string }, now = Date.now()): number {
-  if (video.publishedAt) return (now - Date.parse(video.publishedAt)) / 1000
-  const found = video.publishedText?.match(/(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago/i)
-  return found ? Number(found[1]) * unit_seconds[found[2].toLowerCase()] : Infinity
-}
 
 // Newest first; a video with no date goes last.
 const by_date = (a: FeedVideo, b: FeedVideo) => age_seconds(a) - age_seconds(b) || 0

@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { compact_count } from '@x-tech-laboratories/x-app/web/format'
 import { Chip, Chips } from '@x-tech-laboratories/x-app/web/react/badges'
-import { SearchBox, Select, Switch } from '@x-tech-laboratories/x-app/web/react/controls'
-import { Facts, Tabs, type Fact, type TabItem } from '@x-tech-laboratories/x-app/web/react/layout'
+import { Facts, Section, Tabs, type Fact, type TabItem } from '@x-tech-laboratories/x-app/web/react/layout'
 import { Avatar, MediaGrid, MediaTile } from '@x-tech-laboratories/x-app/web/react/media'
-import { use_reveal } from '@x-tech-laboratories/x-app/web/react/reveal'
+import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
+import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
+import { ProgressBar } from '@x-tech-laboratories/x-app/web/react/progress'
+import { DataTable, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { Empty, Loaded, Skeleton, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { pluginManager } from '../../plugins/manager'
 import type { ChannelInfo, SearchResult, ChannelPlaylist } from '../../plugins/types'
-import { isSubscribed, subscribe, unsubscribe, getSettings, saveSettings, getWatchedVideoIds } from '../../db/index'
+import { isSubscribed, subscribe, unsubscribe, getSettings, getHistory } from '../../db/index'
 import { history_watch } from '../../db/watches'
 import { downloadAvatar } from '../../utils/avatar'
 import { getOrFetchChannelVideos } from '../../services/videoCache'
@@ -16,22 +18,14 @@ import { getChannelInfoCached } from '../../services/metadata'
 import { isPlaylistSubscribed, subscribeToPlaylist, unsubscribeFromPlaylist } from '../../db/playlists'
 import PageLayout from '../../components/PageLayout'
 import { ChannelGroups } from '../../components/GroupChoice'
-import VideoCard from '../../components/VideoCard'
+import { video_length, video_menu_items } from '../../components/VideoCard/VideoCard'
+import { video_status, video_statuses } from '../../utils/video_status'
+import { age_seconds, view_count } from '../../utils/age'
 import ChannelCard from '../../components/ChannelCard'
 import './Channel.css'
 
 type Tab = 'videos' | 'playlists' | 'channels'
 
-const PAGE_SIZE = 24
-
-// YouTube's own filter names; YouTube sorts, since the only dates it gives are shared labels such as "8 years ago".
-type SortMode = 'Latest' | 'Popular' | 'Oldest'
-
-const SORT_OPTIONS: [SortMode, string][] = [
-  ['Latest', 'Newest'],
-  ['Oldest', 'Oldest'],
-  ['Popular', 'Most popular'],
-]
 
 // ============================================================================
 // Playlists
@@ -129,69 +123,67 @@ function ChannelDetails({ info }: { info: ChannelInfo }) {
 // ============================================================================
 
 interface VideoOptions {
-  sort_mode: SortMode
-  // The search sent, which shows its results in place of the whole list until the box is cleared.
-  search: string
-  hide_watched: boolean
   watched_style: 'normal' | 'dim' | 'hide'
-  watched_ids: Set<string>
+  // Where each watched video was left.
+  progress: Map<string, number>
 }
 
-function ChannelVideos({ channelId, options }: { channelId: string; options: VideoOptions }) {
-  const { sort_mode, search, hide_watched, watched_style, watched_ids } = options
-  const [videos, setVideos] = useState<SearchResult[] | null>(null)
-  const found = use_resource(async () => {
-    const plugin = pluginManager.getActive()
-    return plugin.searchChannelVideos ? plugin.searchChannelVideos(channelId, search) : []
-  }, [channelId, search], { enabled: !!search })
-  const { shown_count, more_ref, reset } = use_reveal(PAGE_SIZE)
+const is_view = (value: unknown): value is TableView => value === 'grid' || value === 'table'
 
-  // Fetched again for each order, following continuations until the channel has no more.
+// Every video of the channel, newest first, as tiles or a table that searches, sorts and filters them all.
+function ChannelVideos({ channelId, options }: { channelId: string; options: VideoOptions }) {
+  const { watched_style, progress } = options
+  const [videos, setVideos] = useState<SearchResult[] | null>(null)
+  const [view, setView] = use_pref<TableView>('x-stream-channel-view', 'grid', is_view)
+
+  // Fetched following continuations until the channel has no more, shown as they come.
   useEffect(() => {
-    setVideos(null)
-    reset()
     let cancelled = false
     getOrFetchChannelVideos(channelId, fresh => {
       if (!cancelled) setVideos(fresh as SearchResult[])
-    }, Infinity, sort_mode).then(cached => {
+    }, Infinity, 'Latest').then(cached => {
       if (cached && !cancelled) setVideos(cached as SearchResult[])
     }).catch(() => {})
     return () => { cancelled = true }
-  }, [channelId, sort_mode])
+  }, [channelId])
 
-  useEffect(reset, [search])
+  const status = (video: SearchResult) => video_status(progress.has(video.videoId), progress.get(video.videoId), video.duration)
 
-  const should_hide = hide_watched || watched_style === 'hide'
+  const columns = useMemo((): TableColumn<SearchResult>[] => [
+    { label: 'Title', cell: video => video.title, text: video => video.title, sort: video => video.title.toLowerCase() },
+    { label: 'Published', cell: video => video.publishedText ?? '', text: video => video.publishedText ?? '', sort: video => -age_seconds(video), groupable: false },
+    { label: 'Views', cell: video => video.viewCountText ?? '', text: video => video.viewCountText ?? '', sort: video => view_count(video), groupable: false },
+    { label: 'Status', cell: status, text: status, sort: video => video_statuses.indexOf(status(video)) },
+    { label: 'Length', cell: video => video_length(video.duration) ?? '', text: () => '', sort: video => video.duration, tile: false },
+  ], [progress])
 
-  const list = (source: SearchResult[]) => {
-    if (source.length === 0) return <Empty title={search ? `No videos matching "${search}".` : 'No videos found.'} />
-    const visible = should_hide ? source.filter(video => !watched_ids.has(video.videoId)) : source
-    return (
-      <>
-        <MediaGrid label="Videos">
-          {visible.slice(0, shown_count).map(video => (
-            <VideoCard
-              key={video.videoId}
-              videoId={video.videoId}
-              title={video.title}
-              thumbnail={video.thumbnail}
-              duration={video.duration}
-              viewCountText={video.viewCountText}
-              publishedText={video.publishedText}
-              dimmed={watched_ids.has(video.videoId) && !should_hide && watched_style === 'dim'}
-            />
-          ))}
-        </MediaGrid>
-        {shown_count < visible.length && <div ref={more_ref} aria-hidden="true" />}
-      </>
-    )
-  }
+  const grid = useMemo(() => ({
+    image: (video: SearchResult) => video.thumbnail,
+    href: (video: SearchResult) => `#/watch/${video.videoId}`,
+    corner: (video: SearchResult) => video_length(video.duration),
+    dimmed: (video: SearchResult) => watched_style === 'dim' && status(video) !== 'Unwatched',
+    below: (video: SearchResult) => status(video) === 'In progress'
+      ? <ProgressBar value={Math.min(progress.get(video.videoId) ?? 0, video.duration)} max={video.duration} label={`Watched ${video_length(Math.round(progress.get(video.videoId) ?? 0))} of ${video_length(video.duration)}`} />
+      : null,
+    actions: (video: SearchResult) => <MenuButton label={`Options for ${video.title}`} items={() => video_menu_items(video)} />,
+    view,
+    on_view_change: setView,
+  }), [view, setView, progress, watched_style])
 
-  // The whole list shows until a search is sent, and again once the box is cleared.
+  if (videos === null) return <Skeleton lines={4} />
+  if (videos.length === 0) return <Empty title="No videos found." />
+  const shown = watched_style === 'hide' ? videos.filter(video => status(video) === 'Unwatched') : videos
   return (
-    <Loaded resource={found} lines={4} idle={videos === null ? <Skeleton lines={4} /> : list(videos)}>
-      {list}
-    </Loaded>
+    <DataTable
+      caption="Channel videos"
+      columns={columns}
+      rows={shown}
+      row_key={video => video.videoId}
+      search
+      lazy
+      grid={grid}
+      on_row_click={video => { location.hash = `#/watch/${video.videoId}` }}
+    />
   )
 }
 
@@ -207,13 +199,9 @@ function ChannelView({ channelId }: { channelId: string }) {
   const [tab, setTab] = useState<Tab>('videos')
   const [subscribed, setSubscribed] = useState(false)
   const [playlistsOpened, setPlaylistsOpened] = useState(false)
-  const [sortMode, setSortMode] = useState<SortMode>('Latest')
-  // The search sent on Enter; what is typed stays in the box.
-  const [search, setSearch] = useState('')
-  const [hideWatched, setHideWatched] = useState<boolean | null>(null)
   const watched = use_resource(async () => {
-    const [settings, ids] = await Promise.all([getSettings(), getWatchedVideoIds()])
-    return { style: settings.watchedVideoStyle ?? 'normal', ids, hide: settings.channelPageHideWatched ?? false }
+    const [settings, history] = await Promise.all([getSettings(), getHistory()])
+    return { style: settings.watchedVideoStyle ?? 'normal', progress: new Map(history.map(entry => [entry.videoId, entry.progress])) }
   }, [], { watch: history_watch })
   const info = use_resource(async () => {
     const channel = await getChannelInfoCached(channelId)
@@ -237,7 +225,6 @@ function ChannelView({ channelId }: { channelId: string }) {
     return plugin.getFeaturedChannels ? plugin.getFeaturedChannels(channelId).catch(() => []) : []
   }, [channelId])
 
-  const hide = hideWatched ?? watched.data?.hide ?? false
 
   function chooseTab(next: Tab) {
     setTab(next)
@@ -277,36 +264,23 @@ function ChannelView({ channelId }: { channelId: string }) {
             banner={channel.banner}
             extra={<>
               {subscribed && <ChannelGroups channelId={channel.channelId} channelName={channel.name} />}
-              {channel.description && <p className="channel-description">{channel.description}</p>}
+              {channel.description && (
+                <Section title="About" level={3}>
+                  <p className="channel-description">{channel.description}</p>
+                </Section>
+              )}
               <ChannelDetails info={channel} />
             </>}
             tabs={
               <div className="tab-row">
                 <Tabs<Tab> label="Channel" items={tabs} active={tab} on_select={chooseTab} />
-                {tab === 'videos' && (
-                  <div className="toolbar">
-                    <SearchBox label="Search this channel…" value={search} on_submit={text => setSearch(text.trim())} />
-                    {!search && <Select<SortMode> label="Sort videos" bare options={SORT_OPTIONS} value={sortMode} on_change={setSortMode} />}
-                    <label className="check">
-                      <Switch
-                        label="Unwatched only"
-                        checked={hide}
-                        on_change={next => {
-                          setHideWatched(next)
-                          saveSettings({ channelPageHideWatched: next }).catch(() => {})
-                        }}
-                      />
-                      Unwatched only
-                    </label>
-                  </div>
-                )}
               </div>
             }
           >
             {tab === 'videos' && (
               <ChannelVideos
                 channelId={channelId}
-                options={{ sort_mode: sortMode, search, hide_watched: hide, watched_style: watched.data?.style ?? 'normal', watched_ids: watched.data?.ids ?? new Set() }}
+                options={{ watched_style: watched.data?.style ?? 'normal', progress: watched.data?.progress ?? new Map() }}
               />
             )}
 

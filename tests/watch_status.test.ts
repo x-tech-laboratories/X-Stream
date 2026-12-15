@@ -32,12 +32,22 @@ describe('a video\'s watch status', () => {
 
 describe('a feed video\'s age', () => {
   it('comes from its date, or roughly from YouTube\'s relative text', async () => {
-    const { age_seconds } = await import('../src/web/pages/Subscriptions/Subscriptions')
+    const { age_seconds } = await import('../src/web/utils/age')
     const now = Date.parse('2026-12-15T00:00:00Z')
     expect(age_seconds({ publishedAt: '2026-12-14T23:00:00Z' }, now)).toBe(3600)
     expect(age_seconds({ publishedText: '9 hours ago' }, now)).toBe(9 * 3600)
     expect(age_seconds({ publishedText: '3 weeks ago' }, now)).toBe(3 * 604800)
     expect(age_seconds({ publishedText: 'Streamed live' }, now)).toBe(Infinity)
     expect(age_seconds({}, now)).toBe(Infinity)
+  })
+})
+
+describe('a video\'s views', () => {
+  it('come from its count, or from YouTube\'s words', async () => {
+    const { view_count } = await import('../src/web/utils/age')
+    expect(view_count({ viewCount: 12 })).toBe(12)
+    expect(view_count({ viewCountText: '1.2M views' })).toBe(1200000)
+    expect(view_count({ viewCountText: '1,234 views' })).toBe(1234)
+    expect(view_count({ viewCountText: 'No views' })).toBe(0)
   })
 })
