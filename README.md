@@ -26,8 +26,8 @@ Each push to main is released on GitHub with the APK, the AppImage and the Flatp
 
 Subscriptions and their groups, playlists, watch history with how far into each video you got, past searches and
 settings are kept in `x-stream.db`: on the server where its config says, and
-in the desktop app's profile folder (`~/.config/x-stream` on Linux). Settings → Sync pairs devices, and every device
-keeps a full copy. The database is backed up once a day, keeping the last 14; Settings → Backups backs up by hand and
+in the desktop app's profile folder (`~/.config/x-stream` on Linux). Every device keeps a full copy and syncs it with
+the devices it is linked with (see [Sync](#sync)). The database is backed up once a day, keeping the last 14; Settings → Backups backs up by hand and
 restores a backup, backing up the current data first. A database from an earlier X-Stream is backed up and moved over
 the first time this version opens it.
 
@@ -50,6 +50,23 @@ the Playlists page brings back a deleted playlist. Older versions go after 90 da
 The page reaches YouTube through whichever host it runs on, since a browser's rules block it: the desktop app's main
 process, your server for a browser, or Android itself on a phone. Nothing else is reached.
 
+## Sync
+
+Every copy, on the desktop, a phone or a server, works offline and syncs with the devices it is linked with, over
+[js-libp2p](https://libp2p.io) through X-App. Press **Link a device** under Settings → Sync, pick the other device from
+those found on the network (or type its address), and check that both show the same code before pressing **They
+match** on both. The two copies merge, and the devices each knew are introduced to each other. **Remove** in a
+device's menu stops it syncing with every device.
+
+A computer or server syncs on port **27791**, TCP for computers and UDP for phones, which a firewall must let in; it
+was 7791 before X-App 0.188. **Update every device together**: an older X-Stream cannot sync with this one. Devices
+linked before stay linked and find each other again. **Let other devices connect** and its **Port** sit under
+Advanced in the Sync section.
+
+Which X-Stream a desktop window shows, this computer's own or another at its https address, and whether web pages on
+other devices may reach this computer's, are under **Daemon settings**, folded at the end of Settings. None of it
+changes sync between devices.
+
 ## Running the server
 
 On NixOS, the flake's module runs it:
@@ -58,12 +75,22 @@ On NixOS, the flake's module runs it:
 inputs.x-stream.url = "github:x-tech-laboratories/X-Stream?dir=nix";
 # in a configuration:
 imports = [ inputs.x-stream.nixosModules.default ];
-services.x-stream.enable = true;   # port 7790
+services.x-stream = {
+  enable = true;                   # the web page on port 7790
+  adminsFile = "/run/secrets/x-stream-owner";
+  openFirewall = true;             # port 7790, and syncPort (27791) on TCP and UDP
+};
 ```
 
+`syncPort` moves the sync port.
+
 Elsewhere, `npm start` serves the page and the API on port 7790, reading `X_STREAM_CONFIG` (see
-`config.example.json`) and the accounts file `X_STREAM_PASSWORD_HASH_FILE`, which `npm run hash-password -- <name>`
-writes.
+`config.example.json`) and the owner's password hash from the file `X_STREAM_PASSWORD_HASH_FILE` names, which
+`npm run hash-password -- owner.hash` writes. Sync listens on 27791, TCP and UDP, or `X_STREAM_PEER_PORT`.
+
+An install has one owner and no other users: browsers sign in with the owner's password alone. An older accounts file
+with several lines signs in with the first. The server is one more device that syncs: link it from its own page's
+Sync section, or from another device's **Link a device**.
 
 ## Development
 
