@@ -92,7 +92,10 @@ the shell and Settings, and routes by the URL's hash: Subscriptions, Channels, P
 playlist), `#/changes` and `#/groups` from links. The page an empty route opens is the setting `stream.startup_page`, and `#/search` with no query lists past searches. The top bar's
 search opens a pasted video or channel link and searches for anything else; the subscribed channels sit under the
 sidebar's rows on X-App's `TagSidebar`, under a folding heading per channel group and Other channels for the rest;
-dragging a channel to another heading moves it to that group. The watch page
+dragging a channel to another heading moves it to that group. Every list of videos, channels or playlists (the feed,
+Channels, Playlists, a playlist, History, a channel's videos and search results) is one X-App `DataTable` with its search,
+sort, group and columns in the control row and a Table, Grid or Cards view; a thumbnail or avatar is a `picture_column`,
+and a playlist of the user's own reorders by drag or Alt+arrow in every view. The watch page
 starts a video where it was left and saves the playhead as it plays (`src/web/services/resume.ts`). Settings holds
 X-Stream's own sections under General: how watched videos show, the startup page, resuming and remembering searches,
 the YouTube cookie, the FreeTube import where this computer's daemon reads FreeTube's data, and the video sources.
