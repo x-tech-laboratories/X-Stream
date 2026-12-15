@@ -29,3 +29,15 @@ describe('a video\'s watch status', () => {
     expect(video_status(true, 595, 600)).toBe('Watched')
   })
 })
+
+describe('a feed video\'s age', () => {
+  it('comes from its date, or roughly from YouTube\'s relative text', async () => {
+    const { age_seconds } = await import('../src/web/pages/Subscriptions/Subscriptions')
+    const now = Date.parse('2026-12-15T00:00:00Z')
+    expect(age_seconds({ publishedAt: '2026-12-14T23:00:00Z' }, now)).toBe(3600)
+    expect(age_seconds({ publishedText: '9 hours ago' }, now)).toBe(9 * 3600)
+    expect(age_seconds({ publishedText: '3 weeks ago' }, now)).toBe(3 * 604800)
+    expect(age_seconds({ publishedText: 'Streamed live' }, now)).toBe(Infinity)
+    expect(age_seconds({}, now)).toBe(Infinity)
+  })
+})

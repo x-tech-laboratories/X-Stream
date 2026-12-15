@@ -3,11 +3,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ContextMenus } from '@x-tech-laboratories/x-app/web/react/menus'
 import userEvent from '@testing-library/user-event'
 import Subscriptions from '../src/web/pages/Channels'
+import Feed from '../src/web/pages/Subscriptions'
 import Watch from '../src/web/pages/Watch'
 import Search from '../src/web/pages/Search'
 import Channel from '../src/web/pages/Channel'
 import { TopbarSearch } from '../src/web/components/Layout/Layout'
-import { isSubscribed, subscribe, unsubscribe, getSubscriptions, getWatchCounts, getSearches, recordSearch, removeSearch, getGroups, createGroup, setChannelGroups, saveSettings } from '../src/web/db/index'
+import { isSubscribed, subscribe, unsubscribe, getSubscriptions, getWatchCounts, getAllCachedChannelVideos, getHistory, getSearches, recordSearch, removeSearch, getGroups, createGroup, setChannelGroups, saveSettings } from '../src/web/db/index'
 
 // ─── Shared mocks ─────────────────────────────────────────────────────────────
 
@@ -326,6 +327,28 @@ describe('Subscriptions page', () => {
     expect(screen.getByText('Another Channel')).toBeInTheDocument()
     expect(vi.mocked(saveSettings)).toHaveBeenCalledWith({ activeGroup: 'g1' })
     vi.mocked(getGroups).mockResolvedValue([])
+  })
+})
+
+// ─── Feed ─────────────────────────────────────────────────────────────────────
+
+describe('Subscriptions feed', () => {
+  it('lists the cached videos of the subscribed channels with their status, newest first when ungrouped', async () => {
+    localStorage.setItem('x-stream-feed-group', 'null')
+    mockGetSubscriptions.mockResolvedValueOnce([
+      { _id: 'sub-UC1', type: 'subscription', channelId: 'UC1', channelName: 'Cool Channel', subscribedAt: '2024-01-01T00:00:00Z' },
+    ])
+    vi.mocked(getAllCachedChannelVideos).mockResolvedValueOnce(new Map([['UC1', [
+      { videoId: 'old', title: 'Old Video', channelId: 'UC1', channelName: 'Cool Channel', thumbnail: '', duration: 600, publishedText: '2 years ago' },
+      { videoId: 'new', title: 'New Video', channelId: 'UC1', channelName: 'Cool Channel', thumbnail: '', duration: 600, publishedText: '3 hours ago' },
+    ]]]) as never)
+    vi.mocked(getHistory).mockResolvedValueOnce([{ type: 'history', videoId: 'old', title: 'Old Video', channelId: 'UC1', channelName: 'Cool Channel', thumbnail: '', duration: 600, watchedAt: '', watchCount: 1, progress: 120 }])
+    render(<Feed />, { wrapper })
+    expect(await screen.findByText('New Video')).toBeInTheDocument()
+    const titles = screen.getAllByText(/Video$/).map(each => each.textContent)
+    expect(titles.indexOf('New Video')).toBeLessThan(titles.indexOf('Old Video'))
+    expect(await screen.findByText(/In progress/)).toBeInTheDocument()
+    localStorage.removeItem('x-stream-feed-group')
   })
 })
 

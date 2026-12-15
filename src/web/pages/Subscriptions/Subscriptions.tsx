@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
-import { Segmented, Switch } from '@x-tech-laboratories/x-app/web/react/controls'
-import { MediaGrid, Avatar } from '@x-tech-laboratories/x-app/web/react/media'
+import { useEffect, useMemo, useState } from 'react'
+import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
+import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
+import { ProgressBar } from '@x-tech-laboratories/x-app/web/react/progress'
 import { Empty, Skeleton, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
-import { getSubscriptions, getSettings, saveSettings, getWatchedVideoIds, getAllCachedChannelVideos, getStaleChannelIds } from '../../db/index'
+import { DataTable, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
+import { getSubscriptions, getSettings, getHistory, getAllCachedChannelVideos, getStaleChannelIds } from '../../db/index'
 import { history_watch } from '../../db/watches'
 import { refreshChannelVideos } from '../../services/videoCache'
 import PageLayout from '../../components/PageLayout'
-import VideoCard from '../../components/VideoCard'
+import { video_length, video_menu_items } from '../../components/VideoCard/VideoCard'
+import { video_status, video_statuses } from '../../utils/video_status'
 import GroupChoice, { use_active_group } from '../../components/GroupChoice'
 import type { Subscription } from '../../types'
 import type { SearchResult } from '../../plugins/types'
@@ -16,26 +19,41 @@ type Section =
   | { channel: Subscription; status: 'done'; videos: SearchResult[] }
   | { channel: Subscription; status: 'error' }
 
-type SortMode = 'channel' | 'date'
+// A feed video with its channel, as a row.
+type FeedVideo = SearchResult & { channel: Subscription }
+
+const is_view = (value: unknown): value is TableView => value === 'grid' || value === 'table'
+const is_group = (value: unknown): value is string | null => value === null || typeof value === 'string'
+
+const unit_seconds: Record<string, number> = { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800, month: 2629800, year: 31557600 }
+
+// How long ago a video came out, in seconds: from its date, or roughly from YouTube's "3 weeks ago"; unknown is Infinity.
+export function age_seconds(video: { publishedAt?: string; publishedText?: string }, now = Date.now()): number {
+  if (video.publishedAt) return (now - Date.parse(video.publishedAt)) / 1000
+  const found = video.publishedText?.match(/(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago/i)
+  return found ? Number(found[1]) * unit_seconds[found[2].toLowerCase()] : Infinity
+}
+
+// Newest first; a video with no date goes last.
+const by_date = (a: FeedVideo, b: FeedVideo) => age_seconds(a) - age_seconds(b) || 0
 
 const VIDEOS_PER_CHANNEL = 8
 const BATCH_SIZE = 3
 
+// Where each watched video was left, and how watched videos show.
 async function load_watched() {
-  const [settings, ids] = await Promise.all([getSettings(), getWatchedVideoIds()])
-  return { style: settings.watchedVideoStyle ?? 'normal', ids, hide: settings.feedHideWatched ?? false, sort: settings.feedSortMode ?? 'channel' }
+  const [settings, history] = await Promise.all([getSettings(), getHistory()])
+  return { style: settings.watchedVideoStyle ?? 'normal', progress: new Map(history.map(entry => [entry.videoId, entry.progress])) }
 }
 
 export default function Subscriptions() {
   const [sections, setSections] = useState<Section[]>([])
   const [initialising, setInitialising] = useState(true)
   const watched = use_resource(load_watched, [], { watch: history_watch })
-  const [hideChoice, setHideChoice] = useState<boolean | null>(null)
-  const [sortChoice, setSortChoice] = useState<SortMode | null>(null)
-  const watchedIds = watched.data?.ids ?? new Set<string>()
-  const watchedStyle = watched.data?.style ?? 'normal'
-  const hideWatched = hideChoice ?? watched.data?.hide ?? false
-  const sortMode = sortChoice ?? watched.data?.sort ?? 'channel'
+  const [view, setView] = use_pref<TableView>('x-stream-feed-view', 'grid', is_view)
+  const [groupBy, setGroupBy] = use_pref<string | null>('x-stream-feed-group', 'channel', is_group)
+  const progress = watched.data?.progress ?? new Map<string, number>()
+  const style = watched.data?.style ?? 'normal'
   const group = use_active_group()
 
   useEffect(() => {
@@ -86,124 +104,65 @@ export default function Subscriptions() {
     return () => { cancelled = true }
   }, [])
 
+  const status = (video: FeedVideo) => video_status(progress.has(video.videoId), progress.get(video.videoId), video.duration)
+
+  const columns = useMemo((): TableColumn<FeedVideo>[] => [
+    { label: 'Title', cell: video => video.title, text: video => video.title, sort: video => video.title.toLowerCase() },
+    { label: 'Channel', id: 'channel', cell: video => <a href={`#/channel/${encodeURIComponent(video.channel.channelId)}`}>{video.channel.channelName}</a>, text: video => video.channel.channelName, sort: video => video.channel.channelName.toLowerCase() },
+    { label: 'Published', id: 'published', cell: video => video.publishedText ?? '', text: video => video.publishedText ?? '', sort: video => -age_seconds(video), groupable: false },
+    { label: 'Views', cell: video => video.viewCountText ?? '', text: video => video.viewCountText ?? '', groupable: false },
+    { label: 'Status', cell: status, text: status, sort: video => video_statuses.indexOf(status(video)) },
+    { label: 'Length', cell: video => video_length(video.duration) ?? '', text: () => '', sort: video => video.duration, tile: false },
+  ], [progress])
+
+  const grid = useMemo(() => ({
+    image: (video: FeedVideo) => video.thumbnail,
+    href: (video: FeedVideo) => `#/watch/${video.videoId}`,
+    corner: (video: FeedVideo) => video_length(video.duration),
+    dimmed: (video: FeedVideo) => style === 'dim' && status(video) !== 'Unwatched',
+    below: (video: FeedVideo) => status(video) === 'In progress'
+      ? <ProgressBar value={Math.min(progress.get(video.videoId) ?? 0, video.duration)} max={video.duration} label={`Watched ${video_length(Math.round(progress.get(video.videoId) ?? 0))} of ${video_length(video.duration)}`} />
+      : null,
+    actions: (video: FeedVideo) => <MenuButton label={`Options for ${video.title}`} items={() => video_menu_items(video)} />,
+    view,
+    on_view_change: setView,
+  }), [view, setView, progress, style])
+
   if (initialising) return <Skeleton lines={4} />
 
   if (!sections.length) return (
     <Empty title="You haven't subscribed to any channels yet." hint="Subscribe from a video's watch page or channel page." />
   )
 
-  const shouldHide = hideWatched || watchedStyle === 'hide'
-
   const shownSections = sections.filter(s => group.shows(s.channel.channelId))
-  const doneSections = shownSections.filter((s): s is Extract<Section, { status: 'done' }> => s.status === 'done')
   const loadingCount = shownSections.filter(s => s.status === 'loading').length
-
-  const allVideos = sortMode === 'date'
-    ? doneSections
-        .flatMap(s => s.videos.map(v => ({ ...v, channel: s.channel })))
-        .filter(v => !shouldHide || !watchedIds.has(v.videoId))
-        .sort((a, b) => {
-          if (!a.publishedAt && !b.publishedAt) return 0
-          if (!a.publishedAt) return 1
-          if (!b.publishedAt) return -1
-          return b.publishedAt.localeCompare(a.publishedAt)
-        })
-    : []
+  const failedCount = shownSections.filter(s => s.status === 'error').length
+  const videos = shownSections
+    .flatMap(s => (s.status === 'done' ? s.videos.map(v => ({ ...v, channel: s.channel })) : []))
+    .filter(video => style !== 'hide' || status(video) === 'Unwatched')
+    .sort(by_date)
 
   return (
-    <PageLayout
-      title="Subscriptions"
-      actions={
-        <>
-          <GroupChoice group={group} />
-          <Segmented<SortMode>
-            label="Order"
-            choices={[{ value: 'channel', label: 'By channel' }, { value: 'date', label: 'By date' }]}
-            value={sortMode}
-            on_change={mode => {
-              setSortChoice(mode)
-              saveSettings({ feedSortMode: mode }).catch(() => {})
-            }}
-          />
-          <label className="check">
-            <Switch
-              label="Unwatched only"
-              checked={hideWatched}
-              on_change={next => {
-                setHideChoice(next)
-                saveSettings({ feedHideWatched: next }).catch(() => {})
-              }}
-            />
-            Unwatched only
-          </label>
-        </>
-      }
-    >
-      {sortMode === 'date' && (
-        <>
-          {loadingCount > 0 && (
-            <p className="muted" aria-live="polite">
-              Loading {loadingCount} of {shownSections.length} channel{shownSections.length !== 1 ? 's' : ''}…
-            </p>
-          )}
-          {allVideos.length === 0 && loadingCount === 0 ? (
-            <Empty title="No videos found." />
-          ) : (
-            <MediaGrid label="Recent videos">
-              {allVideos.map(v => (
-                <VideoCard
-                  key={v.videoId}
-                  videoId={v.videoId}
-                  title={v.title}
-                  thumbnail={v.thumbnail}
-                  duration={v.duration}
-                  viewCountText={v.viewCountText}
-                  publishedText={v.publishedText}
-                  channelId={v.channel.channelId}
-                  channelName={v.channel.channelName}
-                  dimmed={watchedIds.has(v.videoId) && !shouldHide && watchedStyle === 'dim'}
-                />
-              ))}
-            </MediaGrid>
-          )}
-        </>
+    <PageLayout title="Subscriptions">
+      {(loadingCount > 0 || failedCount > 0) && (
+        <p className="muted" aria-live="polite">
+          {loadingCount > 0 && `Loading ${loadingCount} of ${shownSections.length} channels… `}
+          {failedCount > 0 && `${failedCount} channel${failedCount === 1 ? '' : 's'} could not be loaded.`}
+        </p>
       )}
-
-      {sortMode === 'channel' && shownSections.map(section => {
-        const videos = section.status === 'done'
-          ? (shouldHide ? section.videos.filter(v => !watchedIds.has(v.videoId)) : section.videos)
-          : []
-
-        if (section.status === 'done' && !videos.length) return null
-
-        return (
-          <section key={section.channel.channelId} className="feed-section" aria-label={section.channel.channelName}>
-            <a href={`#/channel/${encodeURIComponent(section.channel.channelId)}`} className="feed-channel">
-              <Avatar src={section.channel.avatar} name={section.channel.channelName} size="small" />
-              <h2>{section.channel.channelName}</h2>
-            </a>
-
-            {section.status === 'loading' && <Skeleton lines={2} />}
-            {section.status === 'error' && <p className="tone-bad">Failed to load videos.</p>}
-            {section.status === 'done' && (
-              <MediaGrid label={`Videos from ${section.channel.channelName}`}>
-                {videos.map(v => (
-                  <VideoCard
-                    key={v.videoId}
-                    videoId={v.videoId}
-                    title={v.title}
-                    thumbnail={v.thumbnail}
-                    duration={v.duration}
-                    viewCountText={v.viewCountText}
-                    publishedText={v.publishedText}
-                    dimmed={watchedIds.has(v.videoId) && !shouldHide && watchedStyle === 'dim'}
-                  />
-                ))}
-              </MediaGrid>
-            )}
-          </section>
-        )
-      })}
+      <DataTable
+        caption="Subscriptions"
+        columns={columns}
+        rows={videos}
+        row_key={video => video.videoId}
+        search
+        tools={<GroupChoice group={group} />}
+        grid={grid}
+        group_by={groupBy}
+        on_group_by_change={setGroupBy}
+        on_row_click={video => { location.hash = `#/watch/${video.videoId}` }}
+      />
+      {videos.length === 0 && loadingCount === 0 && <Empty title="No videos found." />}
     </PageLayout>
   )
 }
