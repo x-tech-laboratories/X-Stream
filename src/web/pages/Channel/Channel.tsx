@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { compact_count } from '@x-tech-laboratories/x-app/web/format'
-import { Chip, Chips } from '@x-tech-laboratories/x-app/web/react/badges'
-import { Facts, Section, Tabs, type Fact, type TabItem } from '@x-tech-laboratories/x-app/web/react/layout'
+import { Chip, Chips, SplitBadge } from '@x-tech-laboratories/x-app/web/react/badges'
+import { Section, Tabs, type TabItem } from '@x-tech-laboratories/x-app/web/react/layout'
 import { Avatar, MediaGrid, MediaTile } from '@x-tech-laboratories/x-app/web/react/media'
 import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
@@ -100,22 +100,23 @@ function ChannelPlaylistTile({ playlist, channelName, channelId }: { playlist: C
 // ============================================================================
 
 // When the channel joined, its totals, where it is, and its tags.
-function ChannelDetails({ info }: { info: ChannelInfo }) {
-  const facts: (Fact | false)[] = [
-    !!info.joinedText && ['Joined', info.joinedText.replace(/^Joined\s+/i, '')],
-    !!info.totalViewsText && ['Views', info.totalViewsText.replace(/\s*views$/i, '')],
-    !!info.videoCountText && ['Videos', info.videoCountText.replace(/\s*videos?$/i, '')],
-    !!info.country && ['Location', info.country],
+// Subscribers, when it joined, its views, videos and country, as labelled badges under the channel's name.
+function ChannelBadges({ info }: { info: ChannelInfo }) {
+  const facts: [string, string | undefined][] = [
+    ['Subscribers', info.subscriberCount !== undefined ? compact_count(info.subscriberCount) : undefined],
+    ['Joined', info.joinedText?.replace(/^Joined\s+/i, '')],
+    ['Views', info.totalViewsText?.replace(/\s*views$/i, '')],
+    ['Videos', info.videoCountText?.replace(/\s*videos?$/i, '')],
+    ['Country', info.country],
   ]
-  const tags = info.tags ?? []
-  if (!facts.some(Boolean) && tags.length === 0) return null
+  return <Chips inline>{facts.filter(([, value]) => value).map(([label, value]) => <SplitBadge key={label} label={label}>{value}</SplitBadge>)}</Chips>
+}
 
-  return (
-    <section className="channel-details" aria-label="Details">
-      <Facts rows={facts} />
-      {tags.length > 0 && <Chips>{tags.map(tag => <Chip key={tag}>{tag}</Chip>)}</Chips>}
-    </section>
-  )
+// The channel's tags, under its description.
+function ChannelTags({ info }: { info: ChannelInfo }) {
+  const tags = info.tags ?? []
+  if (tags.length === 0) return null
+  return <Chips>{tags.map(tag => <Chip key={tag}>{tag}</Chip>)}</Chips>
 }
 
 // ============================================================================
@@ -256,7 +257,7 @@ function ChannelView({ channelId }: { channelId: string }) {
           <PageLayout
             className="channel-page"
             title={channel.name}
-            subtitle={channel.subscriberCount !== undefined ? `${compact_count(channel.subscriberCount)} subscribers` : undefined}
+            subtitle={<ChannelBadges info={channel} />}
             icon={channel.avatar ? <Avatar src={channel.avatar} name={channel.name} size="large" /> : undefined}
             actions={
               <button type="button" className={subscribed ? undefined : 'accent solid'} onClick={toggleSubscribe}>
@@ -271,7 +272,7 @@ function ChannelView({ channelId }: { channelId: string }) {
                   <p className="channel-description">{channel.description}</p>
                 </Section>
               )}
-              <ChannelDetails info={channel} />
+              <ChannelTags info={channel} />
             </>}
             tabs={
               <div className="tab-row">

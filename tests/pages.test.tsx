@@ -381,7 +381,8 @@ describe('Channel page', () => {
   it('renders channel name and subscriber count', async () => {
     renderChannel('UCuAXFkgsw1L7xaCfnd5JJOw')
     expect(await screen.findByText('Rick Astley')).toBeInTheDocument()
-    expect(screen.getByText('4M subscribers')).toBeInTheDocument()
+    expect(screen.getByText('Subscribers')).toBeInTheDocument()
+    expect(screen.getByText('4M')).toBeInTheDocument()
   })
 
   it("puts a subscribed channel in groups from its page, making a new one by name", async () => {
