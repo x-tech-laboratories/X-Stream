@@ -6,6 +6,7 @@ import type { AppPage } from '@x-tech-laboratories/x-app/app/web/app_page'
 
 import Channel from './pages/Channel'
 import Channels from './pages/Channels'
+import Groups from './pages/Groups'
 import History from './pages/History'
 import Playlist from './pages/Playlist'
 import Playlists from './pages/Playlists'
@@ -16,6 +17,7 @@ import Watch from './pages/Watch'
 export const pages: AppPage[] = [
   { id: 'subscriptions', label: 'Subscriptions', view: () => <Subscriptions /> },
   { id: 'channels', label: 'Channels', view: () => <Channels /> },
+  { id: 'groups', label: 'Channel groups', in_sidebar: false, active_as: 'channels', view: () => <Groups /> },
   { id: 'playlists', label: 'Playlists', view: () => <Playlists /> },
   { id: 'history', label: 'History', view: () => <History /> },
   { id: 'watch', label: 'Video', in_sidebar: false, view: ([videoId = '']) => <Watch key={videoId} videoId={videoId} /> },

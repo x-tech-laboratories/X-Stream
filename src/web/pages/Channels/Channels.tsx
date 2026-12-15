@@ -116,7 +116,7 @@ export default function Channels() {
                 rows={visible}
                 row_key={sub => sub.channelId}
                 search
-                tools={<GroupChoice group={group} />}
+                tools={<><GroupChoice group={group} /><a className="button" href="#/groups">Channel groups</a></>}
                 grid={grid}
                 row_actions={actions}
                 on_row_click={sub => { location.hash = channel_link(sub) }}

@@ -1,22 +1,18 @@
 // X-Stream's own sections under General in Settings: how lists show, the page it opens on, resuming and remembering
-// searches, the channel groups, this device's YouTube cookie, the FreeTube import where this computer's daemon reads
+// searches, this device's YouTube cookie, the FreeTube import where this computer's daemon reads
 // FreeTube's data, and the video source plugins. The theme, backups and how long the history reaches back are the base's.
 
 import { useState } from 'react'
 import type { PageSettingsProps } from '@x-tech-laboratories/x-app/app/web/app_page'
 import { host_table } from '@x-tech-laboratories/x-app/app/web/page'
 import { Badge } from '@x-tech-laboratories/x-app/web/react/badges'
-import { CommitInput } from '@x-tech-laboratories/x-app/web/react/controls'
-import { confirm_dialog } from '@x-tech-laboratories/x-app/web/react/dialog'
-import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import type { SettingsSection } from '@x-tech-laboratories/x-app/web/react/layout'
 import { PluginSettings } from '@x-tech-laboratories/x-app/web/react/plugins'
 import { SettingRows } from '@x-tech-laboratories/x-app/web/react/setting_rows'
 import type { FreetubeData, ImportChoice, ImportCounts } from '../../../shared/library/types'
 import type { FreetubeMethods } from '../../../shared/this_computer'
 import { stream_settings as stream_specs } from '../../../shared/settings'
-import { api, createGroup, deleteGroup, getGroups, renameGroup, subscribe } from '../../db/index'
-import { groups_watch } from '../../db/watches'
+import { api, subscribe } from '../../db/index'
 import { pluginManager } from '../../plugins/manager'
 import { downloadAvatar } from '../../utils/avatar'
 import { read_sign_in, save_sign_in } from '../../utils/youtube_sign_in'
@@ -205,58 +201,6 @@ function FreetubeImport({ freetube }: { freetube: { [Name in keyof FreetubeMetho
 // Channel groups
 // ============================================================================
 
-function ChannelGroupsEditor() {
-  const groups = use_resource(getGroups, [], { watch: groups_watch })
-  const [draft, setDraft] = useState('')
-
-  async function add() {
-    const name = draft.trim()
-    if (!name) return
-    await createGroup(name)
-    setDraft('')
-  }
-
-  return (
-    <div className="stack tight">
-      <Loaded resource={groups} lines={2}>
-        {found => found.length === 0
-          ? <Empty title="No channel groups yet." hint="Make one here, or from a subscribed channel's page." />
-          : (
-            <ul className="stack tight" aria-label="Channel groups">
-              {found.map(group => (
-                <li key={group.id} className="toolbar">
-                  <CommitInput
-                    aria-label={`Name of ${group.name}`}
-                    value={group.name}
-                    on_commit={event => { const name = event.currentTarget.value.trim(); if (name && name !== group.name) void renameGroup(group.id, name) }}
-                  />
-                  <Badge title={`${group.channel_ids.length} channels`}>{group.channel_ids.length}</Badge>
-                  <button
-                    type="button"
-                    className="danger"
-                    onClick={() => confirm_dialog({
-                      title: 'Delete channel group',
-                      message: `Delete ${group.name}? Its channels stay subscribed.`,
-                      confirm_label: 'Delete group',
-                      danger: true,
-                      run: () => deleteGroup(group.id),
-                    })}
-                  >
-                    Delete
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-      </Loaded>
-      <form className="toolbar" onSubmit={event => { event.preventDefault(); void add() }}>
-        <input type="text" aria-label="New group name" placeholder="New group…" value={draft} onChange={event => setDraft(event.target.value)} />
-        <button type="submit" disabled={!draft.trim()}>Add group</button>
-      </form>
-    </div>
-  )
-}
-
 // ============================================================================
 // Sections
 // ============================================================================
@@ -279,7 +223,6 @@ export function stream_settings({ settings, set_setting }: PageSettingsProps): S
       </>,
       content: <CookieEditor />,
     },
-    { id: 'channel-groups', heading: 'Channel groups', hint: 'Sort your subscriptions into groups, and choose one on the Subscriptions and Channels pages.', content: <ChannelGroupsEditor /> },
     ...(freetube ? [{ id: 'freetube', heading: 'Import from FreeTube', hint: "Reads FreeTube's data on this computer.", content: <FreetubeImport freetube={freetube as never} /> }] : []),
     { id: 'plugins', heading: 'Video sources', content: <PluginSettings host={pluginManager.host} heading={null} /> },
   ]
