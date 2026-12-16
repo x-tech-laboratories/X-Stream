@@ -31,6 +31,8 @@ else FreeTube keeps about the user, so nothing is left behind in FreeTube.
     yet. Videos removed in X-Stream since the last import come back.
   - The playlists' item history records the import like any other change.
 - Settings shows a checkbox and a count for each kind found.
+- Importing again counts nothing twice: a watch or search already kept keeps its count, taking the later time and,
+  for a watch, the further progress.
 
 ## Left out
 

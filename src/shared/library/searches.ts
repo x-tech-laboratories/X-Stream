@@ -49,6 +49,18 @@ export function keep_search(database: SqlDatabase, query: string, searched_at: s
   return search_of(database.prepare("SELECT * FROM library_searches WHERE query = ?").get(trimmed) as Row);
 }
 
+// An imported search counts once: importing it again keeps the count and takes the later time.
+export function import_search(database: SqlDatabase, query: string, searched_at: string): void {
+  const trimmed = query.trim();
+  if (trimmed === "") return;
+  database
+    .prepare(
+      `INSERT INTO library_searches (query, searched_at, search_count) VALUES (?, ?, 1)
+       ON CONFLICT (query) DO UPDATE SET searched_at = MAX(searched_at, excluded.searched_at)`,
+    )
+    .run(trimmed, searched_at);
+}
+
 // ── Calls ────────────────────────────────────────────────────────────────────
 
 const query_schema: JsonSchema = { type: "string", description: "What was searched for, as typed." };

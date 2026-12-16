@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-16
+
+- fix: importing from FreeTube again no longer adds to the watch and search counts
+
 ### 2026-12-15
 
 - feat!: sync over libp2p on port 27791, TCP and UDP, in place of 7791; update every device together (NixOS: `syncPort`, opened by `openFirewall`)
