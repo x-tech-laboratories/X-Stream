@@ -9,7 +9,7 @@ import { getSettings, isSubscribed, subscribe, unsubscribe, recordWatch, saveWat
 import { downloadAvatar, thumbnailUrl } from '../../utils/avatar'
 import SabrPlayer from '../../components/SabrPlayer'
 import Comments from '../../components/Comments'
-import { copy_text, watch_url } from '../../components/VideoCard/VideoCard'
+import { copy_text, watch_url } from '../../utils/video'
 import { openInBrowser } from '../../utils/youtube_fetch'
 import { pick_playlists_for } from '../../utils/playlist_picker'
 import { progress_saver, resume_point } from '../../services/resume'

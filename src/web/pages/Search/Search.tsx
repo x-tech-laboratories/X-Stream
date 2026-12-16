@@ -12,7 +12,7 @@ import { clearSearches, getHistory, getSettings, getSearches, recordSearch, remo
 import { history_watch, searches_watch } from '../../db/watches'
 import { formatViews } from '../../utils/format'
 import PageLayout from '../../components/PageLayout'
-import { video_length, video_menu_items } from '../../components/VideoCard/VideoCard'
+import { video_length, video_menu_items } from '../../utils/video'
 import { video_status, video_statuses } from '../../utils/video_status'
 import { age_seconds, view_count } from '../../utils/age'
 import type { ChannelSearchResult, SearchResult } from '../../plugins/types'

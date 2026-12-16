@@ -2,21 +2,6 @@
 
 /* ── Pages ───────────────────────────────────────────────────────────────── */
 
-.feed-section {
-  display: grid;
-  gap: var(--space-5);
-}
-
-.feed-channel {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-4);
-  justify-self: start;
-  text-decoration: none;
-}
-
-.feed-channel:hover h2 { color: var(--accent); }
-
 .channel-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 
 .channel-card {

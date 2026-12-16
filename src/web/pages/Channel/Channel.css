@@ -2,8 +2,3 @@
   margin: 0;
   white-space: pre-wrap;
 }
-
-.channel-details {
-  display: grid;
-  gap: var(--space-5);
-}

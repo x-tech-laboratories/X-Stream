@@ -19,13 +19,14 @@ vi.mock('../src/web/db/playlists', () => ({
 const openInBrowser = vi.fn()
 vi.mock('../src/web/utils/youtube_fetch', () => ({ openInBrowser }))
 
-const VideoCard = (await import('../src/web/components/VideoCard/VideoCard')).default
+const { video_menu_items } = await import('../src/web/utils/video')
+const { MenuButton } = await import('@x-tech-laboratories/x-app/web/react/menu_button')
 
-function renderCard(props: Partial<Parameters<typeof VideoCard>[0]> = {}) {
+function renderCard(onMarkWatched?: () => void) {
   return render(
     <>
       <div role="list">
-        <VideoCard videoId="abc" title="Cool Video" channelId="UC1" channelName="Cool Channel" duration={187} viewCountText="1.4M views" publishedText="2 weeks ago" {...props} />
+        <MenuButton label="Options for Cool Video" items={() => video_menu_items({ videoId: 'abc', title: 'Cool Video', channelId: 'UC1', channelName: 'Cool Channel', duration: 187, viewCountText: '1.4M views', publishedText: '2 weeks ago' }, onMarkWatched)} />
       </div>
       <ContextMenus />
       <Dialogs />
@@ -38,16 +39,9 @@ async function openMenu() {
   await userEvent.click(screen.getByRole('button', { name: 'Options for Cool Video' }))
 }
 
-describe('VideoCard', () => {
+describe('video_menu_items', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
-  it('shows the length, the channel and the stats', () => {
-    renderCard()
-    expect(screen.getByText('3:07')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Cool Channel' })).toHaveAttribute('href', '#/channel/UC1')
-    expect(screen.getByText('1.4M views · 2 weeks ago')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Cool Video' })).toHaveAttribute('href', '#/watch/abc')
-  })
 
   it('offers the video actions in its menu', async () => {
     renderCard()
@@ -57,7 +51,7 @@ describe('VideoCard', () => {
 
   it('marks the video watched and says so', async () => {
     const onMarkWatched = vi.fn()
-    renderCard({ onMarkWatched })
+    renderCard(onMarkWatched)
     await openMenu()
     await userEvent.click(screen.getByRole('menuitem', { name: 'Mark as watched' }))
 
@@ -83,10 +77,12 @@ describe('VideoCard', () => {
     await waitFor(() => expect(addToPlaylist).toHaveBeenCalledWith('p2', expect.objectContaining({ videoId: 'abc', title: 'Cool Video' })))
   })
 
-  it('offers a remove button when the list allows it', async () => {
-    const onRemove = vi.fn()
-    renderCard({ onRemove, removeLabel: 'Remove Cool Video from history' })
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Cool Video from history' }))
-    expect(onRemove).toHaveBeenCalled()
+})
+
+describe('video_length', () => {
+  it('reads seconds as a clock, and nothing for a live video', async () => {
+    const { video_length } = await import('../src/web/utils/video')
+    expect(video_length(187)).toBe('3:07')
+    expect(video_length(0)).toBeUndefined()
   })
 })

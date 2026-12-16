@@ -15,7 +15,7 @@ import { pluginManager } from '../../plugins/manager'
 import type { PlaylistVideo, PersonalPlaylist, SubscribedPlaylist } from '../../types'
 import PageLayout from '../../components/PageLayout'
 import { HistoryButton } from '@x-tech-laboratories/x-app/app/web/item_history'
-import { video_length, video_menu_items } from '../../components/VideoCard/VideoCard'
+import { video_length, video_menu_items } from '../../utils/video'
 
 type Found =
   | { kind: 'personal'; doc: PersonalPlaylist }
