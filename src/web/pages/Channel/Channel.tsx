@@ -2,95 +2,123 @@ import { useEffect, useMemo, useState } from 'react'
 import { compact_count } from '@x-tech-laboratories/x-app/web/format'
 import { Chip, Chips, SplitBadge } from '@x-tech-laboratories/x-app/web/react/badges'
 import { Section, Tabs, type TabItem } from '@x-tech-laboratories/x-app/web/react/layout'
-import { Avatar, MediaGrid, MediaTile } from '@x-tech-laboratories/x-app/web/react/media'
+import { Avatar } from '@x-tech-laboratories/x-app/web/react/media'
 import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
 import { ProgressBar } from '@x-tech-laboratories/x-app/web/react/progress'
 import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { Empty, Loaded, Skeleton, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { pluginManager } from '../../plugins/manager'
-import type { ChannelInfo, SearchResult, ChannelPlaylist } from '../../plugins/types'
-import { isSubscribed, subscribe, unsubscribe, getSettings, getHistory } from '../../db/index'
-import { history_watch } from '../../db/watches'
+import type { ChannelInfo, ChannelPlaylist, FeaturedChannel, SearchResult } from '../../plugins/types'
+import { isSubscribed, subscribe, unsubscribe, getSettings, getHistory, getSubscriptions } from '../../db/index'
+import { history_watch, playlists_watch, subscriptions_watch } from '../../db/watches'
 import { downloadAvatar } from '../../utils/avatar'
 import { getOrFetchChannelVideos } from '../../services/videoCache'
 import { getChannelInfoCached } from '../../services/metadata'
-import { isPlaylistSubscribed, subscribeToPlaylist, unsubscribeFromPlaylist } from '../../db/playlists'
+import { getSubscribedPlaylists, subscribeToPlaylist, unsubscribeFromPlaylist } from '../../db/playlists'
 import PageLayout from '../../components/PageLayout'
 import { ChannelGroups } from '../../components/GroupChoice'
 import { video_length, video_menu_items } from '../../utils/video'
 import { video_status, video_statuses } from '../../utils/video_status'
 import { age_seconds, view_count } from '../../utils/age'
-import ChannelCard from '../../components/ChannelCard'
 import './Channel.css'
 
 type Tab = 'videos' | 'playlists' | 'channels'
+
+const is_view = (value: unknown): value is TableView => value === 'grid' || value === 'table'
 
 
 // ============================================================================
 // Playlists
 // ============================================================================
 
-// A playlist on a channel page; subscribing stores a copy of its videos, so it fetches them first.
-function ChannelPlaylistTile({ playlist, channelName, channelId }: { playlist: ChannelPlaylist; channelName: string; channelId: string }) {
-  const [subscribed, setSubscribed] = useState<boolean | null>(null)
-  const [busy, setBusy] = useState(false)
+// Subscribing to a playlist stores a copy of its videos, so it fetches them first.
+async function subscribe_playlist(playlist: ChannelPlaylist, channelName: string, channelId: string) {
+  const detail = await pluginManager.getActive().getPlaylist?.(playlist.playlistId)
+  await subscribeToPlaylist({
+    playlistId: playlist.playlistId,
+    title: detail?.title || playlist.title,
+    author: detail?.author || channelName,
+    authorId: detail?.authorId || channelId,
+    thumbnail: playlist.thumbnail,
+    description: detail?.description,
+    videos: (detail?.videos ?? []).map(v => ({
+      videoId: v.videoId,
+      title: v.title,
+      channelId: v.channelId,
+      channelName: v.channelName,
+      thumbnail: v.thumbnail,
+      duration: v.duration,
+      viewCountText: v.viewCountText,
+      publishedText: v.publishedText,
+    })),
+  })
+}
 
-  useEffect(() => {
-    let cancelled = false
-    isPlaylistSubscribed(playlist.playlistId)
-      .then(value => { if (!cancelled) setSubscribed(value) })
-      .catch(() => { if (!cancelled) setSubscribed(false) })
-    return () => { cancelled = true }
-  }, [playlist.playlistId])
+const playlist_count = (playlist: ChannelPlaylist) => (playlist.videoCount !== undefined ? `${playlist.videoCount} videos` : '')
+const playlist_link = (playlist: ChannelPlaylist) => `#/playlist/yt/${playlist.playlistId}`
 
-  async function toggle() {
-    if (subscribed === null || busy) return
-    setBusy(true)
-    try {
-      if (subscribed) {
-        await unsubscribeFromPlaylist(playlist.playlistId)
-        setSubscribed(false)
-        return
-      }
-      const detail = await pluginManager.getActive().getPlaylist?.(playlist.playlistId)
-      await subscribeToPlaylist({
-        playlistId: playlist.playlistId,
-        title: detail?.title || playlist.title,
-        author: detail?.author || channelName,
-        authorId: detail?.authorId || channelId,
-        thumbnail: playlist.thumbnail,
-        description: detail?.description,
-        videos: (detail?.videos ?? []).map(v => ({
-          videoId: v.videoId,
-          title: v.title,
-          channelId: v.channelId,
-          channelName: v.channelName,
-          thumbnail: v.thumbnail,
-          duration: v.duration,
-          viewCountText: v.viewCountText,
-          publishedText: v.publishedText,
-        })),
-      })
-      setSubscribed(true)
-    } catch {
-      // The button stays as it was rather than claiming success.
-    } finally {
-      setBusy(false)
-    }
-  }
-
+// A channel's playlists as a table, each with Subscribe.
+export function ChannelPlaylists({ playlists, channelName, channelId }: { playlists: ChannelPlaylist[]; channelName: string; channelId: string }) {
+  const saved = use_resource(async () => new Set((await getSubscribedPlaylists()).map(each => each.playlistId)), [], { watch: playlists_watch })
+  const [view, setView] = use_pref<TableView>('x-stream-channel-playlists-view', 'grid', is_view)
+  const is_saved = (playlist: ChannelPlaylist) => saved.data?.has(playlist.playlistId) ?? false
+  const columns: TableColumn<ChannelPlaylist>[] = [
+    picture_column<ChannelPlaylist>({ label: 'Thumbnail', src: playlist => playlist.thumbnail, shape: 'thumbnail' }),
+    { label: 'Title', cell: playlist => playlist.title, text: playlist => playlist.title, sort: playlist => playlist.title.toLowerCase() },
+    { label: 'Videos', cell: playlist_count, text: playlist_count, sort: playlist => playlist.videoCount ?? 0, groupable: false, tile: false },
+    { label: 'Subscribed', cell: playlist => (is_saved(playlist) ? 'Subscribed' : ''), text: playlist => (is_saved(playlist) ? 'Subscribed' : 'Not subscribed'), card_label: false },
+  ]
+  const actions = (playlist: ChannelPlaylist) => (
+    <MenuButton label={`Options for ${playlist.title}`} items={() => [
+      is_saved(playlist)
+        ? { label: 'Unsubscribe', run: () => void unsubscribeFromPlaylist(playlist.playlistId) }
+        : { label: 'Subscribe', run: () => void subscribe_playlist(playlist, channelName, channelId) },
+    ]} />
+  )
   return (
-    <MediaTile
-      title={playlist.title}
-      href={`#/playlist/yt/${playlist.playlistId}`}
-      image={playlist.thumbnail}
-      corner={playlist.videoCount !== undefined ? `${playlist.videoCount} videos` : undefined}
-      actions={
-        <button type="button" className={subscribed ? undefined : 'accent solid'} onClick={toggle} disabled={subscribed === null || busy} aria-label={`${subscribed ? 'Unsubscribe from' : 'Subscribe to'} ${playlist.title}`}>
-          {busy ? '…' : subscribed ? 'Subscribed' : 'Subscribe'}
-        </button>
-      }
+    <DataTable
+      caption="Playlists"
+      columns={columns}
+      rows={playlists}
+      row_key={playlist => playlist.playlistId}
+      search
+      grid={{ href: playlist_link, corner: playlist_count, actions, view, on_view_change: setView }}
+      row_actions={actions}
+      on_row_click={playlist => { location.hash = playlist_link(playlist) }}
+    />
+  )
+}
+
+const channel_link = (channel: FeaturedChannel) => `#/channel/${encodeURIComponent(channel.channelId)}`
+
+// The channels a channel features, as a table, each with Subscribe.
+export function FeaturedChannels({ channels }: { channels: FeaturedChannel[] }) {
+  const followed = use_resource(async () => new Set((await getSubscriptions()).map(each => each.channelId)), [], { watch: subscriptions_watch })
+  const [view, setView] = use_pref<TableView>('x-stream-featured-channels-view', 'grid', is_view)
+  const is_followed = (channel: FeaturedChannel) => followed.data?.has(channel.channelId) ?? false
+  const columns: TableColumn<FeaturedChannel>[] = [
+    picture_column<FeaturedChannel>({ label: 'Avatar', src: channel => channel.avatar, shape: 'avatar', name: channel => channel.name }),
+    { label: 'Name', cell: channel => channel.name, text: channel => channel.name, sort: channel => channel.name.toLowerCase() },
+    { label: 'Subscribed', cell: channel => (is_followed(channel) ? 'Subscribed' : ''), text: channel => (is_followed(channel) ? 'Subscribed' : 'Not subscribed'), card_label: false },
+  ]
+  const actions = (channel: FeaturedChannel) => (
+    <MenuButton label={`Options for ${channel.name}`} items={() => [
+      is_followed(channel)
+        ? { label: 'Unsubscribe', run: () => void unsubscribe(channel.channelId) }
+        : { label: 'Subscribe', run: () => void subscribe(channel.channelId, channel.name, channel.avatar) },
+    ]} />
+  )
+  return (
+    <DataTable
+      caption="Featured channels"
+      columns={columns}
+      rows={channels}
+      row_key={channel => channel.channelId}
+      search
+      grid={{ href: channel_link, actions, view, on_view_change: setView }}
+      row_actions={actions}
+      on_row_click={channel => { location.hash = channel_link(channel) }}
     />
   )
 }
@@ -129,7 +157,6 @@ interface VideoOptions {
   progress: Map<string, number>
 }
 
-const is_view = (value: unknown): value is TableView => value === 'grid' || value === 'table'
 
 // Every video of the channel, newest first, as tiles or a table that searches, sorts and filters them all.
 function ChannelVideos({ channelId, options }: { channelId: string; options: VideoOptions }) {
@@ -292,9 +319,7 @@ function ChannelView({ channelId }: { channelId: string }) {
                 {found => found.length === 0
                   ? <Empty title="No playlists found." />
                   : (
-                    <MediaGrid label="Playlists">
-                      {found.map(playlist => <ChannelPlaylistTile key={playlist.playlistId} playlist={playlist} channelName={channel.name} channelId={channel.channelId} />)}
-                    </MediaGrid>
+                    <ChannelPlaylists playlists={found} channelName={channel.name} channelId={channel.channelId} />
                   )}
               </Loaded>
             )}
@@ -304,9 +329,7 @@ function ChannelView({ channelId }: { channelId: string }) {
                 {found => found.length === 0
                   ? <Empty title="This channel doesn't feature any others." />
                   : (
-                    <div className="grid channel-grid" role="list" aria-label="Featured channels">
-                      {found.map(other => <ChannelCard key={other.channelId} channelId={other.channelId} name={other.name} avatar={other.avatar} />)}
-                    </div>
+                    <FeaturedChannels channels={found} />
                   )}
               </Loaded>
             )}
