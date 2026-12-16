@@ -31,7 +31,7 @@ Android in Capacitor with its own database, all syncing through the server. Read
   to a foreign one.
 - Playback runs over SABR with shaka-player and googlevideo's adapter (`src/web/components/SabrPlayer/`,
   `src/web/services/shakaAdapter.ts`) on the `IOS` Innertube client, the only one whose stream URLs need no deciphering.
-  shaka-player stays on 4 (see `docs/roadmap.md`).
+  shaka-player stays on 4 (see issue #107).
 - `repairYouTubePayload` patches YouTube's JSON on the way back for shapes youtubei.js cannot parse yet; delete a repair
   once youtubei.js catches up.
 - The YouTube session cookie stays on the device (`src/web/utils/youtube_sign_in.ts`), never in a synced setting.
