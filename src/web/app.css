@@ -2,25 +2,6 @@
 
 /* ── Pages ───────────────────────────────────────────────────────────────── */
 
-.channel-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
-
-.channel-card {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-5);
-  text-align: center;
-}
-
-.channel-card-link {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-3);
-  color: var(--text-heading);
-  text-decoration: none;
-}
-
-.channel-card-name { overflow-wrap: anywhere; }
-
 .playlist-description {
   margin: 0;
   max-width: var(--measure);
