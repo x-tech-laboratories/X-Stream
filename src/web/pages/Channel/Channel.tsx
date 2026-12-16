@@ -6,6 +6,7 @@ import { Avatar } from '@x-tech-laboratories/x-app/web/react/media'
 import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
 import { ProgressBar } from '@x-tech-laboratories/x-app/web/react/progress'
+import { published_column, views_column } from '../../utils/video_columns'
 import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { Empty, Loaded, Skeleton, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { pluginManager } from '../../plugins/manager'
@@ -20,7 +21,6 @@ import PageLayout from '../../components/PageLayout'
 import { ChannelGroups } from '../../components/GroupChoice'
 import { video_length, video_menu_items } from '../../utils/video'
 import { video_status, video_statuses } from '../../utils/video_status'
-import { age_seconds, view_count } from '../../utils/age'
 
 type Tab = 'videos' | 'playlists' | 'channels'
 
@@ -179,8 +179,8 @@ function ChannelVideos({ channelId, options }: { channelId: string; options: Vid
   const columns = useMemo((): TableColumn<SearchResult>[] => [
     picture_column<SearchResult>({ label: 'Thumbnail', src: video => video.thumbnail, shape: 'thumbnail' }),
     { label: 'Title', cell: video => video.title, text: video => video.title, sort: video => video.title.toLowerCase() },
-    { label: 'Published', cell: video => video.publishedText ?? '', text: video => video.publishedText ?? '', sort: video => -age_seconds(video), groupable: false },
-    { label: 'Views', cell: video => video.viewCountText ?? '', text: video => video.viewCountText ?? '', sort: video => view_count(video), groupable: false },
+    published_column<SearchResult>(),
+    views_column<SearchResult>(),
     { label: 'Status', cell: status, text: status, sort: video => video_statuses.indexOf(status(video)) },
     { label: 'Length', cell: video => video_length(video.duration) ?? '', text: () => '', sort: video => video.duration, tile: false },
   ], [progress])

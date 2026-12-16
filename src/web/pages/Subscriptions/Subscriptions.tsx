@@ -3,6 +3,7 @@ import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
 import { ProgressBar } from '@x-tech-laboratories/x-app/web/react/progress'
 import { Empty, Skeleton, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
+import { published_column, views_column } from '../../utils/video_columns'
 import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { getSubscriptions, getSettings, getHistory, getAllCachedChannelVideos, getStaleChannelIds } from '../../db/index'
 import { history_watch } from '../../db/watches'
@@ -102,8 +103,8 @@ export default function Subscriptions() {
     picture_column<FeedVideo>({ label: 'Thumbnail', src: video => video.thumbnail, shape: 'thumbnail' }),
     { label: 'Title', cell: video => video.title, text: video => video.title, sort: video => video.title.toLowerCase() },
     { label: 'Channel', id: 'channel', cell: video => <a href={`#/channel/${encodeURIComponent(video.channel.channelId)}`}>{video.channel.channelName}</a>, text: video => video.channel.channelName, sort: video => video.channel.channelName.toLowerCase() },
-    { label: 'Published', id: 'published', cell: video => video.publishedText ?? '', text: video => video.publishedText ?? '', sort: video => -age_seconds(video), groupable: false },
-    { label: 'Views', cell: video => video.viewCountText ?? '', text: video => video.viewCountText ?? '', groupable: false },
+    published_column<FeedVideo>(),
+    views_column<FeedVideo>(),
     { label: 'Status', cell: status, text: status, sort: video => video_statuses.indexOf(status(video)) },
     { label: 'Length', cell: video => video_length(video.duration) ?? '', text: () => '', sort: video => video.duration, tile: false },
   ], [progress])

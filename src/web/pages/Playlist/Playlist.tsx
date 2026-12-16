@@ -3,6 +3,7 @@ import { confirm_dialog } from '@x-tech-laboratories/x-app/web/react/dialog'
 import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
 import { SpecDialog, type FormSpec } from '@x-tech-laboratories/x-app/web/react/spec_form'
+import { published_column, views_column } from '../../utils/video_columns'
 import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { Age } from '@x-tech-laboratories/x-app/web/react/time'
@@ -46,8 +47,8 @@ const columns: TableColumn<PlaylistVideo>[] = [
   picture_column<PlaylistVideo>({ label: 'Thumbnail', src: video => video.thumbnail, shape: 'thumbnail' }),
   { label: 'Title', cell: video => video.title, text: video => video.title, sortable: false },
   { label: 'Channel', id: 'channel', cell: video => <a href={`#/channel/${encodeURIComponent(video.channelId)}`}>{video.channelName}</a>, text: video => video.channelName, sortable: false },
-  { label: 'Views', cell: video => video.viewCountText ?? '', text: video => video.viewCountText ?? '', sortable: false, groupable: false },
-  { label: 'Published', cell: video => video.publishedText ?? '', text: video => video.publishedText ?? '', sortable: false, groupable: false },
+  views_column<PlaylistVideo>(undefined, { sortable: false }),
+  published_column<PlaylistVideo>({ sortable: false }),
   { label: 'Length', cell: video => video_length(video.duration) ?? '', text: () => '', sortable: false, tile: false },
 ]
 

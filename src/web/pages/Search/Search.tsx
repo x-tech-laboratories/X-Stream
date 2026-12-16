@@ -4,6 +4,7 @@ import { Tabs } from '@x-tech-laboratories/x-app/web/react/layout'
 import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
 import { ProgressBar } from '@x-tech-laboratories/x-app/web/react/progress'
+import { published_column, views_column } from '../../utils/video_columns'
 import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { link } from '@x-tech-laboratories/x-app/web/router'
@@ -14,7 +15,7 @@ import { formatViews } from '../../utils/format'
 import PageLayout from '../../components/PageLayout'
 import { video_length, video_menu_items } from '../../utils/video'
 import { video_status, video_statuses } from '../../utils/video_status'
-import { age_seconds, view_count } from '../../utils/age'
+import { view_count } from '../../utils/age'
 import type { ChannelSearchResult, SearchResult } from '../../plugins/types'
 
 type SearchTab = 'videos' | 'channels'
@@ -46,8 +47,8 @@ function VideoResults({ query }: { query: string }) {
     picture_column<SearchResult>({ label: 'Thumbnail', src: result => result.thumbnail, shape: 'thumbnail' }),
     { label: 'Title', cell: result => result.title, text: result => result.title, sort: result => result.title.toLowerCase() },
     { label: 'Channel', id: 'channel', cell: result => <a href={`#/channel/${encodeURIComponent(result.channelId)}`}>{result.channelName}</a>, text: result => result.channelName, sort: result => result.channelName.toLowerCase() },
-    { label: 'Views', cell: views, text: views, sort: result => view_count(result), groupable: false },
-    { label: 'Published', cell: result => result.publishedText ?? '', text: result => result.publishedText ?? '', sort: result => -age_seconds(result), groupable: false },
+    views_column<SearchResult>(views),
+    published_column<SearchResult>(),
     { label: 'Status', cell: status, text: status, sort: result => video_statuses.indexOf(status(result)) },
     { label: 'Length', cell: result => video_length(result.duration) ?? '', text: () => '', sort: result => result.duration, tile: false },
   ], [progress])
