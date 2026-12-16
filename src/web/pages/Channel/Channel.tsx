@@ -21,7 +21,6 @@ import { ChannelGroups } from '../../components/GroupChoice'
 import { video_length, video_menu_items } from '../../utils/video'
 import { video_status, video_statuses } from '../../utils/video_status'
 import { age_seconds, view_count } from '../../utils/age'
-import './Channel.css'
 
 type Tab = 'videos' | 'playlists' | 'channels'
 
@@ -296,7 +295,7 @@ function ChannelView({ channelId }: { channelId: string }) {
             extra={<>
               {channel.description && (
                 <Section title="About" level={4} fold={{ open: aboutOpen, on_toggle: () => setAboutOpen(open => !open) }}>
-                  <p className="channel-description">{channel.description}</p>
+                  <p className="description">{channel.description}</p>
                 </Section>
               )}
               <ChannelTags info={channel} />

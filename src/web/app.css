@@ -2,7 +2,7 @@
 
 /* ── Pages ───────────────────────────────────────────────────────────────── */
 
-.playlist-description {
+.description {
   margin: 0;
   max-width: var(--measure);
   white-space: pre-wrap;
