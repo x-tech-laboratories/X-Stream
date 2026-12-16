@@ -8,6 +8,7 @@ import { app, type StreamMethods } from '../src/app'
 import type { PlaylistVideo } from '../src/shared/library/types'
 
 let database: DatabaseSync
+const LIBRARY_OWNER = 'library'
 let calls: StreamMethods
 
 function open(given = new DatabaseSync(':memory:')): void {
@@ -31,6 +32,19 @@ describe('subscriptions', () => {
 
     calls.unsubscribe_channel('UC2')
     expect(calls.get_subscription('UC2')).toBeNull()
+  })
+
+  it('refuses a channel with no id', () => {
+    expect(() => calls.subscribe_channel('', 'TED-Ed')).toThrow()
+    expect(calls.list_subscriptions()).toEqual([])
+  })
+
+  it('drops a subscription an older version stored with no id, keeping the real one', () => {
+    calls.subscribe_channel('UCsooa4yRKGN_zEE8iknghZA', 'TED-Ed')
+    database.prepare("INSERT INTO library_subscriptions (channel_id, channel_name, subscribed_at) VALUES ('', 'TED-Ed', '2026-12-16T00:52:48.283Z')").run()
+    database.prepare("UPDATE schema_versions SET version = 2 WHERE owner = ?").run(LIBRARY_OWNER)
+    open(database)
+    expect(calls.list_subscriptions().map((each) => each.channel_id)).toEqual(['UCsooa4yRKGN_zEE8iknghZA'])
   })
 })
 

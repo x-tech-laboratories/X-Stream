@@ -31,6 +31,8 @@ const migrations = [
      description TEXT, videos TEXT NOT NULL DEFAULT '[]', subscribed_at TEXT NOT NULL, fetched_at TEXT NOT NULL
    ) WITHOUT ROWID`,
   `ALTER TABLE library_watches ADD COLUMN progress REAL NOT NULL DEFAULT 0`,
+  // Subscribing from a watch page once stored a channel with no id, beside the real one.
+  `DELETE FROM library_subscriptions WHERE channel_id = ''`,
 ];
 
 // ── Rows ─────────────────────────────────────────────────────────────────────
@@ -109,6 +111,7 @@ function get_subscription(database: SqlDatabase, channel_id: string): Subscripti
 
 // Subscribing again renames the channel and keeps its first date; an avatar given replaces the kept one, none keeps it.
 function subscribe_channel(database: SqlDatabase, channel_id: string, channel_name: string, avatar?: string | null): Subscription {
+  if (!channel_id) throw new Error("A subscription needs the channel's id.");
   database
     .prepare(
       `INSERT INTO library_subscriptions (channel_id, channel_name, avatar, subscribed_at) VALUES (?, ?, ?, ?)

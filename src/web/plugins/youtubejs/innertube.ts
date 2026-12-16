@@ -150,7 +150,8 @@ export async function getInfo(videoId: string) {
   return {
     id: b.id as string | undefined,
     title: b.title as string | undefined,
-    channel_id: b.channel?.id as string | undefined,
+    // The IOS client leaves basic_info.channel empty; channel_id and the owner block still carry the id.
+    channel_id: (b.channel?.id || b.channel_id || owner?.author?.id || undefined) as string | undefined,
     channel_name: (b.channel?.name ?? b.author) as string | undefined,
     channel_avatar: (ownerThumbs.length
       ? [...ownerThumbs].sort((x, y) => (y.width ?? 0) - (x.width ?? 0))[0].url
