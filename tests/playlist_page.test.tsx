@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ContextMenus } from '@x-tech-laboratories/x-app/web/react/menus'
 
@@ -67,13 +67,24 @@ describe('Playlist page', () => {
     await waitFor(() => expect(db.reorderPlaylist).toHaveBeenCalledWith('p1', 'v1', 1))
   })
 
-  it('renames a personal playlist', async () => {
+  it('renames a personal playlist and changes its description in the Edit dialog', async () => {
     render(<Playlist playlistId="p1" />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Rename' }))
-    const name = screen.getByRole('textbox', { name: 'Playlist name' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit playlist' }))
+    const name = dialog.getByRole('textbox', { name: 'Name' })
     await userEvent.clear(name)
-    await userEvent.type(name, 'Blender films{Enter}')
-    expect(db.renamePlaylist).toHaveBeenCalledWith('p1', 'Blender films')
+    await userEvent.type(name, 'Blender films')
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Description' }), 'The open movies')
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(db.renamePlaylist).toHaveBeenCalledWith('p1', 'Blender films', 'The open movies'))
+  })
+
+  it('keeps Save off while the name is empty', async () => {
+    render(<Playlist playlistId="p1" />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit playlist' }))
+    await userEvent.clear(dialog.getByRole('textbox', { name: 'Name' }))
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
   it('refreshes a subscribed playlist from YouTube, with no remove option', async () => {
