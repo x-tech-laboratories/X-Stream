@@ -49,6 +49,18 @@ describe('subscriptions', () => {
 })
 
 describe('watches', () => {
+  it('lists videos stored without a channel and fills each in once', () => {
+    calls.record_watch({ video_id: 'v1', title: 'One', channel_id: '', channel_name: '', thumbnail: '', duration: 60 })
+    calls.record_watch({ video_id: 'v2', title: 'Two', channel_id: 'UC1', channel_name: 'Cool', thumbnail: '', duration: 60 })
+    expect(calls.list_watches_without_channel()).toEqual(['v1'])
+
+    calls.set_watch_channel('v1', 'UCsooa4yRKGN_zEE8iknghZA', 'TED-Ed')
+    calls.set_watch_channel('v2', 'UC9', 'Other')
+    expect(calls.list_watches_without_channel()).toEqual([])
+    expect(calls.list_watch_counts()).toEqual({ UCsooa4yRKGN_zEE8iknghZA: 1, UC1: 1 })
+    expect(() => calls.set_watch_channel('v1', '', 'Nobody')).toThrow()
+  })
+
   it('counts each watch of a video once, newest first a page at a time, and forgets them', () => {
     const watch = { video_id: 'v1', title: 'One', channel_id: 'UC1', channel_name: 'Cool', thumbnail: 'data:image/jpeg;base64,AA', duration: 61.4 }
     calls.record_watch(watch)
