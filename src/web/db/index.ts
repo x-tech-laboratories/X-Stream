@@ -149,6 +149,15 @@ export async function getWatchedVideoIds(): Promise<Set<string>> {
   return new Set(await api().list_watched_video_ids())
 }
 
+// Watched videos an older version stored without their channel's id.
+export async function getWatchesWithoutChannel(): Promise<string[]> {
+  return api().list_watches_without_channel()
+}
+
+export async function setWatchChannel(videoId: string, channelId: string, channelName: string): Promise<void> {
+  await api().set_watch_channel(videoId, channelId, channelName)
+}
+
 export async function removeFromHistory(videoId: string): Promise<void> {
   await api().remove_watch(videoId)
 }

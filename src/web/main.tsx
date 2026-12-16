@@ -36,6 +36,9 @@ getSettings()
   })
   .catch(() => pluginManager.autoSelect().catch(() => {}))
 
+// Watched videos stored without their channel get it back, once the source is chosen.
+setTimeout(() => void import('./services/watch_channels').then(({ repair_watch_channels }) => repair_watch_channels()).catch(() => undefined), 5000)
+
 // Keeps cached channel and video details warm. Starts after a delay and works in small batches, so it never competes
 // with what the user is actually loading.
 startRefresher()

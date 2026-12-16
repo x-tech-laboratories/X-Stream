@@ -209,6 +209,12 @@ export const library_feature = define_feature({
     list_watched_channel_ids: (database: SqlDatabase): string[] => (database.prepare("SELECT DISTINCT channel_id FROM library_watches").all() as { channel_id: string }[]).map((row) => row.channel_id),
     list_watch_counts: (database: SqlDatabase): Record<string, number> =>
       Object.fromEntries((database.prepare("SELECT channel_id, count(*) AS watched FROM library_watches GROUP BY channel_id").all() as { channel_id: string; watched: number }[]).map((row) => [row.channel_id, Number(row.watched)])),
+    list_watches_without_channel: (database: SqlDatabase): string[] =>
+      (database.prepare("SELECT video_id FROM library_watches WHERE channel_id = ''").all() as { video_id: string }[]).map((row) => row.video_id),
+    set_watch_channel: (database: SqlDatabase, video_id: string, channel_id: string, channel_name: string): void => {
+      if (!channel_id) throw new Error("A watched video's channel needs its id.");
+      database.prepare("UPDATE library_watches SET channel_id = ?, channel_name = ? WHERE video_id = ? AND channel_id = ''").run(channel_id, channel_name, video_id);
+    },
     record_watch: (database: SqlDatabase, video: WatchInput): WatchedVideo => record_watch(database, video),
     // Only a video already in the history keeps a position.
     set_watch_progress: (database: SqlDatabase, video_id: string, seconds: number): void =>
