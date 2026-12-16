@@ -251,7 +251,23 @@ describe('FreeTube import', () => {
     expect(calls.list_playlists()).toMatchObject([{ id: 'freetube-abc', title: 'Mix 2', videos: [{ videoId: 'b' }, { videoId: 'c' }, { videoId: 'a' }] }])
     expect(calls.list_groups()).toHaveLength(1)
     expect(calls.list_watches().entries[0]!.progress).toBe(8)
-    expect(calls.list_searches()[0]!.search_count).toBe(2)
+  })
+
+  it('counts each watch and search once however often it is imported', () => {
+    calls.import_freetube(data)
+    calls.import_freetube(data)
+    calls.import_freetube({ ...data, history: [{ ...data.history[0]!, watchedAt: '2026-02-01T00:00:00.000Z' }], searches: [{ query: 'cats', searchedAt: '2026-02-01T00:00:00.000Z' }] })
+
+    expect(calls.list_watches().entries).toMatchObject([{ video_id: 'v1', watch_count: 1, watched_at: '2026-02-01T00:00:00.000Z' }])
+    expect(calls.list_searches()).toMatchObject([{ query: 'cats', search_count: 1, searched_at: '2026-02-01T00:00:00.000Z' }])
+  })
+
+  it('leaves the count of a video watched in X-Stream as it was', () => {
+    calls.record_watch({ video_id: 'v1', title: 'One', channel_id: 'UC1', channel_name: 'Cool', thumbnail: '', duration: 10 })
+    calls.record_watch({ video_id: 'v1', title: 'One', channel_id: 'UC1', channel_name: 'Cool', thumbnail: '', duration: 10 })
+    calls.import_freetube(data)
+
+    expect(calls.list_watches().entries).toMatchObject([{ video_id: 'v1', watch_count: 2 }])
   })
 })
 

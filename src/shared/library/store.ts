@@ -8,7 +8,7 @@ import { in_transaction, type SqlDatabase } from "@x-tech-laboratories/x-app/sql
 
 import { library_api } from "./api.ts";
 import { add_to_group, create_group } from "./groups.ts";
-import { keep_search } from "./searches.ts";
+import { import_search } from "./searches.ts";
 import type { FreetubeData, FreetubePlaylist, ImportChoice, ImportCounts, OwnPlaylist, PlaylistVideo, SavedPlaylist, SavedPlaylistInput, Subscription, WatchedVideo, WatchInput, WatchPage } from "./types.ts";
 
 // ── Schema ───────────────────────────────────────────────────────────────────
@@ -123,7 +123,18 @@ function subscribe_channel(database: SqlDatabase, channel_id: string, channel_na
 
 // ── Watches ──────────────────────────────────────────────────────────────────
 
-// A progress given, such as an import's, is kept when it is further along than the one kept.
+// An imported watch counts once: importing it again keeps the count and takes the later time and the further progress.
+function import_watch(database: SqlDatabase, video: WatchInput, watched_at: string, progress: number): void {
+  database
+    .prepare(
+      `INSERT INTO library_watches (video_id, title, channel_id, channel_name, thumbnail, duration, watched_at, watch_count, progress)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+       ON CONFLICT (video_id) DO UPDATE SET watched_at = MAX(watched_at, excluded.watched_at), progress = MAX(progress, excluded.progress)`,
+    )
+    .run(video.video_id, video.title, video.channel_id, video.channel_name, thumbnail_url(video.thumbnail, video.video_id), Math.round(video.duration || 0), watched_at, seconds_of(progress));
+}
+
+// A progress given is kept when it is further along than the one kept.
 function record_watch(database: SqlDatabase, video: WatchInput, watched_at: string = now(), progress = 0): WatchedVideo {
   database
     .prepare(
@@ -296,7 +307,7 @@ export const library_feature = define_feature({
         const groups = wants("groups") ? (data.groups ?? []) : [];
         for (const subscription of subscriptions) subscribe_channel(database, subscription.id, subscription.name);
         for (const entry of history) {
-          record_watch(
+          import_watch(
             database,
             { video_id: entry.videoId, title: entry.title, channel_id: entry.channelId, channel_name: entry.channelName, thumbnail: entry.thumbnail, duration: entry.duration },
             entry.watchedAt || now(),
@@ -304,7 +315,7 @@ export const library_feature = define_feature({
           );
         }
         for (const playlist of playlists) import_playlist(database, playlist);
-        for (const search of searches) keep_search(database, search.query, search.searchedAt || now());
+        for (const search of searches) import_search(database, search.query, search.searchedAt || now());
         for (const group of groups) {
           const { id } = create_group(database, group.name);
           for (const channel_id of group.channel_ids) add_to_group(database, id, channel_id);
