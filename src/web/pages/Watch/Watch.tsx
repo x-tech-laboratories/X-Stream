@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { compact_count } from '@x-tech-laboratories/x-app/web/format'
+import { Chips, SplitBadge } from '@x-tech-laboratories/x-app/web/react/badges'
+import { PageHeading, Section } from '@x-tech-laboratories/x-app/web/react/layout'
 import { Avatar } from '@x-tech-laboratories/x-app/web/react/media'
 import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
@@ -48,6 +50,7 @@ export default function Watch({ videoId }: { videoId: string }) {
 
 function WatchView({ info, start_at, resume }: LoadedVideo) {
   const [subscribed, setSubscribed] = useState(false)
+  const [descriptionOpen, setDescriptionOpen] = useState(false)
   const save_progress = useMemo(
     () => (resume ? progress_saver(seconds => void saveWatchProgress(info.videoId, seconds).catch(() => {})) : undefined),
     [info.videoId, resume],
@@ -82,70 +85,61 @@ function WatchView({ info, start_at, resume }: LoadedVideo) {
       .catch(() => {})
   }
 
-  const stats = [
-    info.viewCount !== undefined ? `${info.viewCount.toLocaleString()} views` : null,
-    info.publishedText,
-    info.publishedRelative && info.publishedText !== info.publishedRelative ? info.publishedRelative : null,
-  ].filter(Boolean)
+  const facts: [string, string | undefined][] = [
+    ['Views', info.viewCount !== undefined ? info.viewCount.toLocaleString() : undefined],
+    ['Likes', info.likeCount !== undefined ? compact_count(info.likeCount) : undefined],
+    ['Published', info.publishedRelative && info.publishedText !== info.publishedRelative ? `${info.publishedText} (${info.publishedRelative})` : info.publishedText],
+  ]
 
   return (
     <>
       <SabrPlayer videoId={info.videoId} title={info.title} onReady={handlePlayerReady} startAt={start_at} onProgress={save_progress} />
-      <div className="watch-meta">
-        <h1>{info.title}</h1>
-
-        <div className="watch-channel-row">
-          <a href={`#/channel/${encodeURIComponent(info.channelId)}`} className="watch-channel">
-            <Avatar src={info.channelAvatar} name={info.channelName} />
-            <span>{info.channelName}</span>
-          </a>
+      <PageHeading
+        title={info.title}
+        subtitle={<Chips inline>{facts.filter(([, value]) => value).map(([label, value]) => <SplitBadge key={label} label={label}>{value}</SplitBadge>)}</Chips>}
+        actions={<>
+          <button
+            type="button"
+            onClick={() => pick_playlists_for({
+              videoId: info.videoId,
+              title: info.title,
+              channelId: info.channelId,
+              channelName: info.channelName,
+              thumbnail: info.thumbnail,
+              duration: info.duration,
+            })}
+          >
+            Add to playlist
+          </button>
+          <MenuButton
+            label="Video options"
+            items={() => [
+              { label: 'Open in YouTube', run: () => void openInBrowser(watch_url(info.videoId)) },
+              { label: 'Copy link', run: () => copy_text(watch_url(info.videoId), 'Link copied.') },
+              {
+                label: 'Copy link at current time',
+                run: () => copy_text(`${watch_url(info.videoId)}&t=${Math.floor(getCurrentTime.current())}`, 'Link copied.'),
+              },
+              { label: 'Open channel in YouTube', run: () => void openInBrowser(`https://www.youtube.com/channel/${info.channelId}`) },
+            ]}
+          />
+        </>}
+      />
+      <PageHeading
+        level={3}
+        icon={<Avatar src={info.channelAvatar} name={info.channelName} />}
+        title={<a href={`#/channel/${encodeURIComponent(info.channelId)}`}>{info.channelName}</a>}
+        actions={
           <button type="button" className={subscribed ? undefined : 'accent solid'} onClick={toggleSubscribe}>
             {subscribed ? 'Subscribed' : 'Subscribe'}
           </button>
-
-          <div className="watch-actions">
-            {info.likeCount !== undefined && (
-              <span className="muted" title={`${info.likeCount.toLocaleString()} likes`}>
-                👍 {compact_count(info.likeCount)}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => pick_playlists_for({
-                videoId: info.videoId,
-                title: info.title,
-                channelId: info.channelId,
-                channelName: info.channelName,
-                thumbnail: info.thumbnail,
-                duration: info.duration,
-              })}
-            >
-              Add to playlist
-            </button>
-            <MenuButton
-              label="Video options"
-              items={() => [
-                { label: 'Open in YouTube', run: () => void openInBrowser(watch_url(info.videoId)) },
-                { label: 'Copy link', run: () => copy_text(watch_url(info.videoId), 'Link copied.') },
-                {
-                  label: 'Copy link at current time',
-                  run: () => copy_text(`${watch_url(info.videoId)}&t=${Math.floor(getCurrentTime.current())}`, 'Link copied.'),
-                },
-                { label: 'Open channel in YouTube', run: () => void openInBrowser(`https://www.youtube.com/channel/${info.channelId}`) },
-              ]}
-            />
-          </div>
-        </div>
-
-        {stats.length > 0 && <p className="muted">{stats.join(' · ')}</p>}
-
-        {info.description && (
-          <details className="watch-description">
-            <summary>Description</summary>
-            <p>{info.description}</p>
-          </details>
-        )}
-      </div>
+        }
+      />
+      {info.description && (
+        <Section title="Description" level={4} fold={{ open: descriptionOpen, on_toggle: () => setDescriptionOpen(open => !open) }}>
+          <p className="description">{info.description}</p>
+        </Section>
+      )}
 
       <Comments videoId={info.videoId} />
     </>

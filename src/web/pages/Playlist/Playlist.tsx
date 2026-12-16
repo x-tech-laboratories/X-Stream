@@ -115,7 +115,7 @@ export default function Playlist({ playlistId, subscribed = false }: { playlistI
             </>}
             extra={<>
               {found.kind === 'subscribed' && <p className="muted">Snapshot taken <Age epoch={Date.parse(found.doc.fetchedAt) / 1000} />.</p>}
-              {doc.description && <p className="playlist-description">{doc.description}</p>}
+              {doc.description && <p className="description">{doc.description}</p>}
             </>}
           >
             {videos.length === 0

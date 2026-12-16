@@ -267,6 +267,24 @@ describe('Watch page', () => {
     expect(screen.getByText('Rick Astley')).toBeInTheDocument()
   })
 
+  it('shows views, likes and date as badges, and the description folded until opened', async () => {
+    const { pluginManager } = await import('../src/web/plugins/manager')
+    vi.mocked(pluginManager.getActive().getVideoInfo).mockResolvedValueOnce({
+      videoId: 'dQw4w9WgXcQ', title: 'Never Gonna Give You Up', channelName: 'Rick Astley', channelId: 'UCuAXFkgsw1L7xaCfnd5JJOw',
+      description: 'The official video.', duration: 213, thumbnail: '', publishedAt: '', streams: [],
+      viewCount: 1500000000, likeCount: 18000000, publishedText: 'Oct 25, 2009',
+    } as never)
+    renderWatch('dQw4w9WgXcQ')
+    expect(await screen.findByText('1,500,000,000')).toBeInTheDocument()
+    expect(screen.getByText('Likes')).toBeInTheDocument()
+    expect(screen.getByText('Oct 25, 2009')).toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: 'Open' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('The official video.')).toBeInTheDocument()
+  })
+
   it('shows Subscribe button when not subscribed', async () => {
     mockIsSubscribed.mockResolvedValueOnce(false)
     renderWatch('dQw4w9WgXcQ')
