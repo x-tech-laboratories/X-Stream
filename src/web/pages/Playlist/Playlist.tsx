@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { confirm_dialog } from '@x-tech-laboratories/x-app/web/react/dialog'
 import { MenuButton } from '@x-tech-laboratories/x-app/web/react/menu_button'
 import { use_pref } from '@x-tech-laboratories/x-app/web/react/prefs'
+import { SpecDialog, type FormSpec } from '@x-tech-laboratories/x-app/web/react/spec_form'
 import { DataTable, picture_column, type TableColumn, type TableView } from '@x-tech-laboratories/x-app/web/react/table'
 import { Empty, Loaded, use_resource } from '@x-tech-laboratories/x-app/web/react/states'
 import { Age } from '@x-tech-laboratories/x-app/web/react/time'
@@ -50,6 +51,11 @@ const columns: TableColumn<PlaylistVideo>[] = [
   { label: 'Length', cell: video => video_length(video.duration) ?? '', text: () => '', sortable: false, tile: false },
 ]
 
+// A playlist's name and description, edited in one dialog.
+const playlist_spec: FormSpec<{ title: string; description: string }> = {
+  sections: [{ heading: null, fields: [{ kind: 'text', key: 'title', label: 'Name' }, { kind: 'notes', key: 'description', label: 'Description' }] }],
+}
+
 function video_count(count: number): string {
   return `${count} ${count === 1 ? 'video' : 'videos'}`
 }
@@ -58,8 +64,7 @@ function video_count(count: number): string {
 export default function Playlist({ playlistId, subscribed = false }: { playlistId: string, subscribed?: boolean }) {
   const playlist = use_resource(() => load_playlist(playlistId, subscribed), [playlistId, subscribed], { watch: playlists_watch })
   const [refreshing, setRefreshing] = useState(false)
-  const [renaming, setRenaming] = useState(false)
-  const [draftTitle, setDraftTitle] = useState('')
+  const [editing, setEditing] = useState(false)
   const [view, setView] = use_pref<TableView>('x-stream-playlist-view', 'cards', is_view)
 
   async function handleRefresh() {
@@ -104,26 +109,11 @@ export default function Playlist({ playlistId, subscribed = false }: { playlistI
             subtitle={found.kind === 'personal' ? video_count(videos.length) : `${found.doc.author} · ${video_count(videos.length)}`}
             actions={<>
               {!isPersonal && <button type="button" onClick={handleRefresh} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh'}</button>}
-              {isPersonal && !renaming && <button type="button" onClick={() => { setRenaming(true); setDraftTitle(doc.title) }}>Rename</button>}
+              {isPersonal && <button type="button" onClick={() => setEditing(true)}>Edit</button>}
               {isPersonal && <HistoryButton kind="playlist" item_id={playlistId} name={doc.title} />}
               <button type="button" className="danger" onClick={() => remove_playlist(isPersonal, doc.title)}>{isPersonal ? 'Delete' : 'Unsubscribe'}</button>
             </>}
             extra={<>
-              {renaming && (
-                <form
-                  className="toolbar"
-                  onSubmit={async event => {
-                    event.preventDefault()
-                    if (!draftTitle.trim()) return
-                    await renamePlaylist(playlistId, draftTitle.trim())
-                    setRenaming(false)
-                  }}
-                >
-                  <input value={draftTitle} onChange={event => setDraftTitle(event.target.value)} aria-label="Playlist name" autoFocus />
-                  <button type="submit" className="accent solid">Save</button>
-                  <button type="button" onClick={() => setRenaming(false)}>Cancel</button>
-                </form>
-              )}
               {found.kind === 'subscribed' && <p className="muted">Snapshot taken <Age epoch={Date.parse(found.doc.fetchedAt) / 1000} />.</p>}
               {doc.description && <p className="playlist-description">{doc.description}</p>}
             </>}
@@ -156,6 +146,16 @@ export default function Playlist({ playlistId, subscribed = false }: { playlistI
                   on_row_click={video => { location.hash = `#/watch/${video.videoId}` }}
                 />
               )}
+            {editing && isPersonal && (
+              <SpecDialog
+                title="Edit playlist"
+                spec={playlist_spec}
+                initial={{ title: doc.title, description: doc.description ?? '' }}
+                can_save={record => record.title.trim() !== ''}
+                on_save={async record => { await renamePlaylist(playlistId, record.title.trim(), record.description.trim()); setEditing(false) }}
+                on_cancel={() => setEditing(false)}
+              />
+            )}
           </PageLayout>
         )
       }}
