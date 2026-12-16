@@ -104,7 +104,7 @@ npm run typecheck
 npm run lint
 ```
 
-See [docs/architecture.md](docs/architecture.md) for how it fits together , [docs/roadmap.md](docs/roadmap.md) for
+See [docs/architecture.md](docs/architecture.md) for how it fits together, [docs/roadmap.md](docs/roadmap.md) for
 what is next, the [issues](https://github.com/x-tech-laboratories/X-Stream/issues) for the work itself, and the
 [releases page](https://github.com/x-tech-laboratories/X-Stream/releases) for what each release changed.
 
