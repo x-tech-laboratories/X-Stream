@@ -1,5 +1,9 @@
+import { define_plugin } from '@x-tech-laboratories/x-app/plugins'
+
+import packageJson from '../../../../package.json'
 import * as innertube from './innertube'
 import type { ChannelSort } from './innertube'
+import type { XStreamApi } from '../types'
 import type { VideoPlugin, VideoInfo, SearchResult, ChannelInfo, ChannelPlaylist, PlaylistDetail, FeaturedChannel, ChannelSearchResult, Comment, CommentThread, StreamUrl } from '../types'
 
 interface YtjsRawFormat {
@@ -250,3 +254,16 @@ export class YoutubeJsPlugin implements VideoPlugin {
     })
   }
 }
+
+// ─── Definition ───────────────────────────────────────────────────────────────
+
+// The built-in video source, added to the plugin host like any other plugin.
+export const youtubejs_plugin = define_plugin<XStreamApi>({
+  id: 'x-stream.youtubejs',
+  name: 'youtube.js (Local)',
+  version: packageJson.version,
+  app: 'x-stream',
+  kind: 'video_source',
+  description: 'Reverse-engineered YouTube client. Runs in the page; the desktop app sends its requests from the main process.',
+  start: context => context.provide('video_source', 'youtubejs', new YoutubeJsPlugin()),
+})

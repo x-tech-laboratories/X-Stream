@@ -1,15 +1,16 @@
-// Video sources as plugins on X-Libs' plugin host: each plugin provides a video_source, and the one picked in the settings is in use.
+// Video sources as plugins on X-App's plugin host: each plugin provides a video_source, and the one picked in the
+// settings is in use. On/off and each plugin's settings are kept in the synced plugins setting, and X-App's Plugins
+// page shows and starts the host.
 
-import { create_plugin_host, define_plugin, json_plugin_storage, type PluginHost } from '@x-tech-laboratories/x-app/plugins'
+import { create_plugin_host, type PluginHost, type PluginRecords, type PluginStorage } from '@x-tech-laboratories/x-app/plugins'
+import { page_plugin_storage } from '@x-tech-laboratories/x-app/app/web/page'
 import { browser_storage } from '@x-tech-laboratories/x-app/web/prefs'
 import packageJson from '../../../package.json'
-import type { VideoPlugin } from './types'
-import { YoutubeJsPlugin } from './youtubejs/index'
+import { app } from '../../app'
+import type { VideoPlugin, XStreamApi } from './types'
+import { youtubejs_plugin } from './youtubejs/index'
 
-// What X-Stream lets its plugins reach.
-export interface XStreamApi {
-  providers: { video_source: VideoPlugin }
-}
+export type { XStreamApi } from './types'
 
 export type XStreamPluginHost = PluginHost<XStreamApi>
 
@@ -46,27 +47,44 @@ export function createPluginManager(host: XStreamPluginHost) {
   }
 }
 
-export const youtubeJsPlugin = define_plugin<XStreamApi>({
-  id: 'x-stream.youtubejs',
-  name: 'youtube.js (Local)',
-  version: packageJson.version,
-  app: 'x-stream',
-  description: 'Reverse-engineered YouTube client. Runs in the page; the desktop app sends its requests from the main process.',
-  start: context => context.provide('video_source', 'youtubejs', new YoutubeJsPlugin()),
-})
+// The plugins X-Stream ships, each defined in its own folder.
+export const built_in_plugins = [youtubejs_plugin]
 
-const storage = browser_storage()
+// What this browser kept before the records were synced, moved into the synced setting once.
+const old_key = 'x-stream.plugins'
+function synced_storage(): PluginStorage {
+  const synced = page_plugin_storage()
+  return {
+    read: async () => {
+      const kept = await synced.read()
+      const local = browser_storage()
+      const old = local?.getItem(old_key)
+      if (!old) return kept
+      local?.removeItem(old_key)
+      if (kept && Object.keys(kept).length > 0) return kept
+      try {
+        const records = JSON.parse(old) as PluginRecords
+        await synced.write(records)
+        return records
+      } catch {
+        return kept
+      }
+    },
+    write: synced.write,
+  }
+}
+
 export const pluginHost: XStreamPluginHost = create_plugin_host<XStreamApi>({
   app: { id: 'x-stream', version: packageJson.version },
-  storage: storage && json_plugin_storage({ get: () => storage.getItem('x-stream.plugins'), set: text => storage.setItem('x-stream.plugins', text) }),
+  kinds: [...(app.plugin_kinds ?? [])],
+  storage: synced_storage(),
   on_error: (pluginId, error) => console.warn(`plugin ${pluginId}:`, error),
 })
 
 // Singleton — import this everywhere
 export const pluginManager = createPluginManager(pluginHost)
 
-// Adds the bundled plugins and starts those that are on.
-export async function startPlugins(): Promise<void> {
-  await pluginHost.add(youtubeJsPlugin)
-  await pluginHost.start()
+// Adds the built-in plugins; render_app starts the host once the page can read the synced records.
+export async function addPlugins(): Promise<void> {
+  for (const plugin of built_in_plugins) await pluginHost.add(plugin)
 }
