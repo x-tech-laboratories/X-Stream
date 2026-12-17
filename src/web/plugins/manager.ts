@@ -52,7 +52,7 @@ export const built_in_plugins = [youtubejs_plugin]
 
 // What this browser kept before the records were synced, moved into the synced setting once.
 const old_key = 'x-stream.plugins'
-function synced_storage(): PluginStorage {
+export function synced_storage(): PluginStorage {
   const synced = page_plugin_storage()
   return {
     read: async () => {
