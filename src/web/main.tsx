@@ -1,5 +1,5 @@
 // Starts the page on whichever host it runs: the desktop app, the phone app or a browser. The video source plugins
-// start first, since pages ask for the active source as they mount.
+// are added first; render_app starts them before the pages draw, since pages ask for the active source as they mount.
 
 import './app.css'
 import 'shaka-player/dist/controls.css'
@@ -10,15 +10,16 @@ import { use_chrome } from './components/Layout/Layout'
 import { getSettings } from './db/index'
 import { pages } from './pages'
 import { stream_settings } from './pages/Settings/Settings'
-import { pluginManager, startPlugins } from './plugins/manager'
+import { addPlugins, pluginHost, pluginManager } from './plugins/manager'
 import { startRefresher } from './services/refresher'
 import { load_sign_in } from './utils/youtube_sign_in'
 
-await startPlugins().catch((error: unknown) => console.error('Could not start the plugins', error))
+await addPlugins().catch((error: unknown) => console.error('Could not add the plugins', error))
 
 await render_app({
   app,
   pages,
+  plugins: { host: pluginHost },
   general_settings: stream_settings,
   default_page_setting: 'stream.startup_page',
   use_chrome,

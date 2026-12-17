@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { create_plugin_host, define_plugin } from '@x-tech-laboratories/x-app/plugins'
-import { createPluginManager, youtubeJsPlugin, type XStreamApi } from '../src/web/plugins/manager'
+import { createPluginManager, type XStreamApi } from '../src/web/plugins/manager'
+import { youtubejs_plugin } from '../src/web/plugins/youtubejs/index'
 import type { VideoPlugin, VideoInfo, SearchResult, ChannelInfo } from '../src/web/plugins/types'
 
 // Minimal stub source for testing the manager in isolation
@@ -77,9 +78,10 @@ describe('PluginManager', () => {
   })
 
   it('the bundled youtube.js plugin provides the youtubejs source', async () => {
-    await host.add(youtubeJsPlugin)
+    await host.add(youtubejs_plugin)
     await host.start()
     expect(host.list()[0]?.state).toBe('running')
+    expect(host.list()[0]?.manifest.kind).toBe('video_source')
     expect(manager.getActive().id).toBe('youtubejs')
   })
 })

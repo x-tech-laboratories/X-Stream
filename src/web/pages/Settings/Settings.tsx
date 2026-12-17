@@ -7,7 +7,6 @@ import type { PageSettingsProps } from '@x-tech-laboratories/x-app/app/web/app_p
 import { host_table } from '@x-tech-laboratories/x-app/app/web/page'
 import { Badge } from '@x-tech-laboratories/x-app/web/react/badges'
 import type { SettingsSection } from '@x-tech-laboratories/x-app/web/react/layout'
-import { PluginSettings } from '@x-tech-laboratories/x-app/web/react/plugins'
 import { SettingRows } from '@x-tech-laboratories/x-app/web/react/setting_rows'
 import type { FreetubeData, ImportChoice, ImportCounts } from '../../../shared/library/types'
 import type { FreetubeMethods } from '../../../shared/this_computer'
@@ -224,6 +223,5 @@ export function stream_settings({ settings, set_setting }: PageSettingsProps): S
       content: <CookieEditor />,
     },
     ...(freetube ? [{ id: 'freetube', heading: 'Import from FreeTube', hint: "Reads FreeTube's data on this computer.", content: <FreetubeImport freetube={freetube as never} /> }] : []),
-    { id: 'plugins', heading: 'Video sources', content: <PluginSettings host={pluginManager.host} heading={null} /> },
   ]
 }

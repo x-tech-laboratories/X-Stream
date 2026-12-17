@@ -132,6 +132,11 @@ export interface ChannelPlaylist {
 
 // ─── Plugin interface ─────────────────────────────────────────────────────────
 
+// What X-Stream lets its plugins reach: each provides a video_source.
+export interface XStreamApi {
+  providers: { video_source: VideoPlugin }
+}
+
 export interface VideoPlugin {
   /** Unique identifier, used to look up the plugin in the manager */
   readonly id: string
