@@ -13,7 +13,6 @@ export default mergeConfig(
       setupFiles: ["./tests/setup.ts"],
       coverage: {
         thresholds: {
-          autoUpdate: (new_threshold) => Math.floor(new_threshold),
           lines: 63,
           statements: 61,
           functions: 66,
