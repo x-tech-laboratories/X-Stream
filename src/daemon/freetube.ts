@@ -12,20 +12,44 @@ type Row = Record<string, unknown>
 // Database files
 // ============================================================================
 
+// A NeDB file is a log: a later _id replaces an earlier one, $$deleted removes it, index lines are skipped.
+function fold_log(rows: Row[]): Row[] {
+  const current = new Map<string, Row>()
+  const anonymous: Array<[number, Row]> = []
+  const order = new Map<string, number>()
+  rows.forEach((row, position) => {
+    if (row === null || typeof row !== 'object' || '$$indexCreated' in row || '$$indexRemoved' in row) return
+    const id = row._id
+    if (typeof id !== 'string') {
+      if (!('$$deleted' in row)) anonymous.push([position, row])
+      return
+    }
+    if (row.$$deleted === true) {
+      current.delete(id)
+      order.delete(id)
+      return
+    }
+    if (!order.has(id)) order.set(id, position)
+    current.set(id, row)
+  })
+  const placed: Array<[number, Row]> = [...current].map(([id, row]) => [order.get(id) as number, row])
+  return [...placed, ...anonymous].sort((a, b) => a[0] - b[0]).map(([, row]) => row)
+}
+
 // Older FreeTube releases write one JSON object per line, newer ones a single array.
 export function parse_database(raw: string): Row[] {
   const trimmed = raw.trim()
   try {
     const value: unknown = JSON.parse(trimmed)
-    return Array.isArray(value) ? value as Row[] : [value as Row]
+    return fold_log(Array.isArray(value) ? value as Row[] : [value as Row])
   } catch {
-    return trimmed.split('\n').filter((line) => line.trim() !== '').flatMap((line) => {
+    return fold_log(trimmed.split('\n').filter((line) => line.trim() !== '').flatMap((line) => {
       try {
         return [JSON.parse(line) as Row]
       } catch {
         return []
       }
-    })
+    }))
   }
 }
 
@@ -102,9 +126,17 @@ function first_thumbnail(row: Row): string {
 }
 
 function read_history(directory: string, now: Date): FreetubeHistoryEntry[] {
-  return read_database(directory, 'history.db').flatMap((row) => {
+  const latest = new Map<string, Row>()
+  for (const row of read_database(directory, 'history.db')) {
     const video_id = text_field(row, 'videoId') || text_field(row, 'id')
-    if (!video_id) return []
+    if (!video_id) continue
+    const kept = latest.get(video_id)
+    const watched = typeof row.timeWatched === 'number' ? row.timeWatched : -1
+    const kept_watched = kept && typeof kept.timeWatched === 'number' ? kept.timeWatched : -1
+    if (!kept || watched >= kept_watched) latest.set(video_id, row)
+  }
+  return [...latest.values()].flatMap((row) => {
+    const video_id = text_field(row, 'videoId') || text_field(row, 'id')
     const progress = row.watchProgress
     return [{
       videoId: video_id,
