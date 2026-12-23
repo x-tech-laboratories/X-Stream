@@ -12,8 +12,7 @@ type Row = Record<string, unknown>
 // Database files
 // ============================================================================
 
-// NeDB files are append-only logs: a later line with the same _id replaces the earlier one, a "$$deleted" line removes it,
-// and a "$$indexCreated" line defines an index, not a record. Rows without an _id are all kept.
+// A NeDB file is a log: a later _id replaces an earlier one, $$deleted removes it, index lines are skipped.
 function fold_log(rows: Row[]): Row[] {
   const current = new Map<string, Row>()
   const anonymous: Array<[number, Row]> = []
