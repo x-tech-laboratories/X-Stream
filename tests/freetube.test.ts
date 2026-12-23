@@ -102,6 +102,40 @@ describe('FreeTube import', () => {
     expect(data.groups).toEqual([{ name: 'Music', channel_ids: ['UC2'] }])
   })
 
+  it('keeps the last copy of a record, drops a deleted one and skips index lines', () => {
+    const rows = parse_database([
+      '{"$$indexCreated":{"fieldName":"_id","unique":true}}',
+      '{"_id":"a","v":1}',
+      '{"_id":"b","v":1}',
+      '{"_id":"a","v":2}',
+      '{"_id":"b","$$deleted":true}',
+    ].join('\n'))
+    expect(rows).toEqual([{ _id: 'a', v: 2 }])
+  })
+
+  it('does not import a channel dropped from a rewritten profile', () => {
+    const folder = data_folder({
+      'profiles.db': [
+        JSON.stringify({ _id: 'allChannels', name: 'All', subscriptions: [{ id: 'UC1', name: 'One' }, { id: 'UC2', name: 'Two' }] }),
+        JSON.stringify({ _id: 'allChannels', name: 'All', subscriptions: [{ id: 'UC2', name: 'Two' }] }),
+      ].join('\n'),
+    })
+    expect(freetube_read_data(folder).subscriptions).toEqual([{ id: 'UC2', name: 'Two', thumbnail: '' }])
+  })
+
+  it('reads history without deleted entries and once per video, latest watch', () => {
+    const folder = data_folder({
+      'history.db': [
+        JSON.stringify({ _id: 'h1', videoId: 'v1', title: 'Old', timeWatched: 1_000 }),
+        JSON.stringify({ _id: 'h2', videoId: 'v2', title: 'Gone', timeWatched: 2_000 }),
+        JSON.stringify({ _id: 'h3', videoId: 'v1', title: 'New', timeWatched: 3_000 }),
+        JSON.stringify({ _id: 'h2', $$deleted: true }),
+      ].join('\n'),
+    })
+    const history = freetube_read_data(folder).history
+    expect(history.map((entry) => [entry.videoId, entry.title])).toEqual([['v1', 'New']])
+  })
+
   it('reads nothing from a folder without FreeTube files', () => {
     expect(freetube_read_data(data_folder({}))).toEqual({ subscriptions: [], history: [], playlists: [], searches: [], groups: [] })
   })
