@@ -104,5 +104,5 @@ the YouTube cookie, the FreeTube import where this computer's daemon reads FreeT
 
 The flake lives in `nix/`, reached as `github:x-tech-laboratories/X-Stream?dir=nix`: `packages.default` is the server
 and the built page, `packages.desktop` the desktop app, and `nixosModules.default` the server's NixOS module, all from
-X-App's Nix lib. CI runs X-App's actions: build, tests and lint on every push and pull request, and on every push to main
-the desktop AppImage and Flatpak and the Android APK, released as the latest GitHub release.
+X-App's Nix lib. CI runs X-App's actions: build, tests and lint once for each change, in the merge queue, and on every push
+to main that ships something the desktop AppImage and Flatpak and the Android APK, released as the latest GitHub release.
