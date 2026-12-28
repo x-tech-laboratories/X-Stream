@@ -38,7 +38,7 @@ export const app = define_app({
   token_prefix: "xs",
   history_days: default_history_days,
   synced_theme: true,
-  // Video sources are plugins, shown and added on X-App's Plugins page.
+  // Video sources are plugins, shown and added in Settings' Plugins section.
   plugin_kinds: [{ id: "video_source", label: "Video sources", description: "Where videos, channels, playlists and comments come from." }],
   settings: stream_settings,
   settings_descriptions,

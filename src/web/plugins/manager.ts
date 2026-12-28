@@ -1,6 +1,6 @@
 // Video sources as plugins on X-App's plugin host: each plugin provides a video_source, and the one picked in the
-// settings is in use. On/off and each plugin's settings are kept in the synced plugins setting, and X-App's Plugins
-// page shows and starts the host.
+// settings is in use. On/off and each plugin's settings are kept in the synced plugins setting, and Settings'
+// Plugins section shows and starts the host.
 
 import { create_plugin_host, type PluginHost, type PluginRecords, type PluginStorage } from '@x-tech-laboratories/x-app/plugins'
 import { page_plugin_storage } from '@x-tech-laboratories/x-app/app/web/page'
