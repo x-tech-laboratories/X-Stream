@@ -4,7 +4,7 @@ import packageJson from '../../../../package.json'
 import * as innertube from './innertube'
 import type { ChannelSort } from './innertube'
 import type { XStreamApi } from '../types'
-import type { VideoPlugin, VideoInfo, SearchResult, ChannelInfo, ChannelPlaylist, PlaylistDetail, FeaturedChannel, ChannelSearchResult, Comment, CommentThread, StreamUrl } from '../types'
+import type { VideoPlugin, VideoInfo, SearchResult, ChannelInfo, ChannelPlaylist, PlaylistDetail, FeaturedChannel, ChannelSearchResult, Comment, CommentThread, StreamUrl, SabrStreamingData, SabrClientInfo } from '../types'
 
 interface YtjsRawFormat {
   url?: string
@@ -35,6 +35,25 @@ export class YoutubeJsPlugin implements VideoPlugin {
 
   async isAvailable(): Promise<boolean> {
     return true
+  }
+
+  async setCookie(cookie: string): Promise<void> {
+    await innertube.setCookie(cookie)
+  }
+
+  async getSabrStreamingData(videoId: string, reloadContext?: unknown): Promise<SabrStreamingData> {
+    const data = await innertube.getSabrStreamingData(videoId, reloadContext)
+    return {
+      cpn: data.cpn,
+      streamingUrl: data.streamingUrl,
+      ustreamerConfig: data.ustreamerConfig,
+      formats: data.formats,
+      toDash: options => data.info.toDash(options as never),
+    }
+  }
+
+  async getSabrClientInfo(): Promise<SabrClientInfo> {
+    return innertube.getSabrClientInfo()
   }
 
   async getVideoInfo(videoId: string): Promise<VideoInfo> {

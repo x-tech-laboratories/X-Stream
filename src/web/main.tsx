@@ -4,6 +4,7 @@
 import './app.css'
 import 'shaka-player/dist/controls.css'
 import { render_app } from '@x-tech-laboratories/x-app/app/web/app_page'
+import { share_modules } from '@x-tech-laboratories/x-app/web/plugin_imports'
 
 import { app } from '../app'
 import { use_chrome } from './components/Layout/Layout'
@@ -12,7 +13,11 @@ import { pages } from './pages'
 import { stream_settings } from './pages/Settings/Settings'
 import { addPlugins, pluginHost, pluginManager } from './plugins/manager'
 import { startRefresher } from './services/refresher'
+import * as youtube_fetch_module from './utils/youtube_fetch'
 import { load_sign_in } from './utils/youtube_sign_in'
+
+// External video-source plugins import youtube_fetch from the host page rather than bundling X-App's page bridge.
+share_modules({ 'x-stream/youtube_fetch': youtube_fetch_module })
 
 await addPlugins().catch((error: unknown) => console.error('Could not add the plugins', error))
 
@@ -27,6 +32,7 @@ await render_app({
 
 // The YouTube client signs in with this device's cookie, and the saved source is in use, falling back to any that works.
 void load_sign_in().catch(() => undefined)
+pluginHost.watch.subscribe(() => { void load_sign_in().catch(() => undefined) })
 getSettings()
   .then(settings => {
     try {

@@ -7,10 +7,31 @@ const info = {
   primary_info: {},
   streaming_data: { formats: [], adaptive_formats: [] },
 }
-vi.mock('youtubei.js', () => ({ Innertube: { create: async () => ({ getInfo: async () => info, session: {} }) } }))
+const channelVideos = [
+  {
+    type: 'LockupView',
+    content_id: 'abc123',
+    content_image: { image: [{ url: 'https://i.ytimg.com/vi/abc123/hq720.jpg' }] },
+    metadata: {
+      title: { text: 'Compact views' },
+      metadata: {
+        metadata_rows: [{ metadata_parts: [{ text: { text: '4M' } }, { text: { text: '5d ago' } }] }],
+      },
+    },
+  },
+]
+vi.mock('youtubei.js', () => ({
+  Innertube: {
+    create: async () => ({
+      getInfo: async () => info,
+      getChannel: async () => ({ getVideos: async () => ({ videos: channelVideos }) }),
+      session: {},
+    }),
+  },
+}))
 vi.mock('../src/web/utils/youtube_fetch', () => ({ can_reach_youtube: () => false, youtube_fetch: vi.fn() }))
 
-const { getInfo } = await import('../src/web/plugins/youtubejs/innertube')
+const { getChannelVideos, getInfo } = await import('../src/web/plugins/youtubejs/innertube')
 
 describe('getInfo', () => {
   it("reads the channel's id when basic_info.channel is empty", async () => {
@@ -20,5 +41,12 @@ describe('getInfo', () => {
   it("falls back to the owner block's id", async () => {
     info.basic_info.channel_id = undefined as never
     expect((await getInfo('v1')).channel_id).toBe('UCsooa4yRKGN_zEE8iknghZA')
+  })
+})
+
+describe('getChannelVideos', () => {
+  it('reads compact LockupView view counts without the word "views"', async () => {
+    const videos = await getChannelVideos('UCtest', 10)
+    expect(videos[0]).toMatchObject({ video_id: 'abc123', view_count_text: '4M', published_text: '5d ago' })
   })
 })

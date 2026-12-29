@@ -51,9 +51,17 @@ export function repairYouTubePayload(node: unknown): void {
 // Fetch
 // ============================================================================
 
+// Keeps the request's URL on constructed Responses so youtubei.js names the endpoint when a request fails.
+function with_url(response: Response, input: RequestInfo | URL): Response {
+  if (response.url) return response
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  if (url) Object.defineProperty(response, 'url', { value: url, configurable: true })
+  return response
+}
+
 // Its Response body streams as the host receives it, so the player decodes a segment while the rest is still arriving.
-export function youtube_stream_fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  return outside_fetch()(input as string | URL | Request, init)
+export async function youtube_stream_fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  return with_url(await outside_fetch()(input as string | URL | Request, init), input)
 }
 
 // A fetch sent by the host, with YouTube's JSON repaired on the way.
@@ -64,23 +72,23 @@ export async function youtube_fetch(
   const response = await outside_fetch()(input as string | URL | Request, init)
 
   // Only InnerTube responses need repairing, and only JSON ones can be.
-  if (!response.headers.get('content-type')?.includes('json')) return response
+  if (!response.headers.get('content-type')?.includes('json')) return with_url(response, input)
 
   const text = await response.text()
   try {
     const data = JSON.parse(text)
     repairYouTubePayload(data)
-    return new Response(JSON.stringify(data), {
+    return with_url(new Response(JSON.stringify(data), {
       status: response.status,
       statusText: response.statusText,
       headers: response.headers,
-    })
+    }), input)
   } catch {
-    return new Response(text, {
+    return with_url(new Response(text, {
       status: response.status,
       statusText: response.statusText,
       headers: response.headers,
-    })
+    }), input)
   }
 }
 
