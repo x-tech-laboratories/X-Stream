@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { strToU8, zipSync } from 'fflate'
+import { zip_text_files } from '@x-tech-laboratories/x-app/zip'
 import { build } from 'vite'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -65,11 +65,11 @@ const manifest_json = `${JSON.stringify(manifest, null, 2)}\n`
 mkdirSync(out_dir, { recursive: true })
 writeFileSync(resolve(out_dir, 'package.json'), manifest_json)
 
-const web_js = readFileSync(resolve(dist_dir, 'web.js'))
-const archive = zipSync({
-  'package.json': strToU8(manifest_json),
-  'dist/web.js': new Uint8Array(web_js),
+const web_js = readFileSync(resolve(dist_dir, 'web.js'), 'utf8')
+const archive = zip_text_files({
+  'package.json': manifest_json,
+  'dist/web.js': web_js,
 })
 writeFileSync(zip_path, archive)
 
-console.log(`Built ${zip_path} (youtubei.js ${version}, ${(archive.byteLength / 1024).toFixed(1)} kB)`)
+process.stdout.write(`Built ${zip_path} (youtubei.js ${version}, ${(archive.byteLength / 1024).toFixed(1)} kB)\n`)
