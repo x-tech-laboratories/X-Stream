@@ -395,10 +395,12 @@ function parseChannelVideos(raw: any[]): RawChannelVideo[] {
       const thumbs: Array<{ url: string }> =
         v?.thumbnails ?? v?.content_image?.image ?? v?.thumbnail ?? []
 
-      // Older shapes expose these directly; LockupView hides them in text rows.
+      // Older shapes expose these directly; LockupView hides them in text rows (e.g. ["4M", "5d ago"] or ["1.4M views", "2 weeks ago"]).
       const parts = lockupMetadataParts(v)
       const viewText = v?.view_count?.text ?? v?.short_view_count?.text
-        ?? parts.find(p => /view/i.test(p)) ?? ''
+        ?? parts.find(p => /view/i.test(p))
+        ?? parts.find(p => /^\d[\d.,]*\s*[KMB]?$/i.test(p.trim()))
+        ?? ''
       const publishedText = v?.published?.text
         ?? parts.find(p => /ago$/i.test(p)) ?? ''
 

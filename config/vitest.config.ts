@@ -13,10 +13,10 @@ export default mergeConfig(
       setupFiles: ["./tests/setup.ts"],
       coverage: {
         thresholds: {
-          lines: 63,
-          statements: 61,
+          lines: 64,
+          statements: 62,
           functions: 66,
-          branches: 47,
+          branches: 48,
         },
       },
     },

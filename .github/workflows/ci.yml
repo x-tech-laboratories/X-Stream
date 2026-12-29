@@ -70,11 +70,31 @@ jobs:
     steps:
       - uses: x-tech-laboratories/X-App/.github/actions/app-linux@main
 
-  # Each such push is published as the latest release, v<version>.<run>, with the APK, the AppImage and the Flatpak,
-  # which Obtainium follows.
+  # Every push to main that ships something also packages youtube.js as an updatable X-App plugin zip.
+  plugin:
+    needs: test
+    if: ${{ github.event_name == 'push' && !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:plugin:youtubejs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: youtubejs-plugin
+          path: out/plugins/x-stream-youtubejs.zip
+
+  # Each such push is published as the latest release, v<version>.<run>, with the APK, the AppImage, the Flatpak and the
+  # youtube.js plugin zip, which Obtainium and Settings → Plugins follow.
   release:
-    needs: [android, linux]
-    if: ${{ !cancelled() && needs.android.result == 'success' && needs.linux.result == 'success' }}
+    needs: [android, linux, plugin]
+    if: ${{ !cancelled() && needs.android.result == 'success' && needs.linux.result == 'success' && needs.plugin.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -77,6 +77,20 @@ describe('PluginManager', () => {
     await expect(manager.autoSelect()).rejects.toThrow('No available plugins found')
   })
 
+  it('prefers an added plugin over a built-in plugin providing the same source id', async () => {
+    const builtIn = makeStub('youtubejs', true)
+    const added = { ...makeStub('youtubejs', true), name: 'youtube.js (External)' }
+    await host.add(define_plugin<XStreamApi>({ id: 'x-stream.youtubejs', name: 'Built-in', version: '1.0.0', start: context => context.provide('video_source', 'youtubejs', builtIn) }), 'built_in')
+    await host.add(define_plugin<XStreamApi>({ id: 'x-stream.youtubejs-plugin', name: 'External', version: '18.3.0', start: context => context.provide('video_source', 'youtubejs', added) }), 'added')
+    await host.start()
+
+    expect(manager.getActive()).toBe(added)
+    expect(manager.get('youtubejs')).toBe(added)
+
+    await host.disable('x-stream.youtubejs-plugin')
+    expect(manager.getActive()).toBe(builtIn)
+  })
+
   it('the bundled youtube.js plugin provides the youtubejs source', async () => {
     await host.add(youtubejs_plugin)
     await host.start()

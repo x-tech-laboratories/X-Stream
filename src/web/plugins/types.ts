@@ -130,6 +130,21 @@ export interface ChannelPlaylist {
   videoCount?: number
 }
 
+export interface SabrClientInfo {
+  osName: string
+  osVersion: string
+  clientName: number
+  clientVersion: string
+}
+
+export interface SabrStreamingData {
+  cpn: string
+  streamingUrl: string
+  ustreamerConfig: string | undefined
+  formats: unknown[]
+  toDash: (options?: Record<string, unknown>) => Promise<string>
+}
+
 // ─── Plugin interface ─────────────────────────────────────────────────────────
 
 // What X-Stream lets its plugins reach: each provides a video_source.
@@ -147,6 +162,13 @@ export interface VideoPlugin {
 
   /** Returns true if this plugin can be used in the current environment */
   isAvailable(): Promise<boolean>
+
+  /** Updates the YouTube session cookie held by this source. */
+  setCookie?(cookie: string): Promise<void>
+  /** Streaming data for SABR playback (URL, ustreamer config, formats and DASH manifest builder). */
+  getSabrStreamingData?(videoId: string, reloadContext?: unknown): Promise<SabrStreamingData>
+  /** Client identification sent alongside SABR requests. */
+  getSabrClientInfo?(): Promise<SabrClientInfo>
 
   getVideoInfo(videoId: string): Promise<VideoInfo>
   search(query: string, limit?: number): Promise<SearchResult[]>

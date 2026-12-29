@@ -63,6 +63,15 @@ describe('youtube_fetch', () => {
     expect(outside).toHaveBeenLastCalledWith('https://rr1.googlevideo.com/videoplayback', { method: 'POST' })
   })
 
+  it('preserves the request URL when outside_fetch returns a constructed Response', async () => {
+    const url = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false'
+    host_with(vi.fn(async () => new Response('{"error":{"code":400}}', { status: 400, headers: { 'content-type': 'application/json' } })))
+
+    const response = await youtube_fetch(url, { method: 'POST', body: '{}' })
+    expect(response.status).toBe(400)
+    expect(response.url).toBe(url)
+  })
+
   it('says when the host does not reach YouTube', async () => {
     host_with()
     await expect(youtube_fetch('https://www.youtube.com/')).rejects.toThrow('does not reach YouTube')

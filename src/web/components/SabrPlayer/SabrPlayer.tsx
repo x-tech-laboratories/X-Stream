@@ -72,15 +72,20 @@ export default function SabrPlayer({ videoId, title, onReady, startAt = 0, onPro
     ;(async () => {
       try {
         const [{ default: shaka }, { SabrStreamingAdapter }, { buildSabrFormat },
-          { ShakaPlayerAdapter }, { botguardService }, innertubeModule] = await Promise.all([
+          { ShakaPlayerAdapter }, { botguardService }, { pluginManager }] = await Promise.all([
           import('shaka-player/dist/shaka-player.ui'),
           import('googlevideo/sabr-streaming-adapter'),
           import('googlevideo/utils'),
           import('../../services/shakaAdapter'),
           import('../../services/botguard'),
-          import('../../plugins/youtubejs/innertube'),
+          import('../../plugins/manager'),
         ])
         if (cancelled) return
+
+        const source = pluginManager.getActive()
+        if (!source.getSabrStreamingData || !source.getSabrClientInfo) {
+          throw new Error('The active video source does not support SABR playback.')
+        }
 
         shaka.polyfill.installAll()
         if (!shaka.Player.isBrowserSupported()) {
@@ -88,8 +93,8 @@ export default function SabrPlayer({ videoId, title, onReady, startAt = 0, onPro
         }
 
         setPhase('Reading streams…')
-        const { info, streamingUrl, ustreamerConfig, formats, cpn } =
-          await innertubeModule.getSabrStreamingData(videoId)
+        const { toDash, streamingUrl, ustreamerConfig, formats, cpn } =
+          await source.getSabrStreamingData(videoId)
         if (cancelled) return
 
         const player = new shaka.Player()
@@ -107,7 +112,7 @@ export default function SabrPlayer({ videoId, title, onReady, startAt = 0, onPro
 
         const adapter = new SabrStreamingAdapter({
           playerAdapter: new ShakaPlayerAdapter(),
-          clientInfo: await innertubeModule.getSabrClientInfo(),
+          clientInfo: await source.getSabrClientInfo(),
         })
 
         // BotGuard runs in the background; until it is ready a weaker
@@ -122,7 +127,7 @@ export default function SabrPlayer({ videoId, title, onReady, startAt = 0, onPro
         })
 
         adapter.onReloadPlayerResponse(async reloadContext => {
-          const reloaded = await innertubeModule.getSabrStreamingData(videoId, reloadContext)
+          const reloaded = await source.getSabrStreamingData!(videoId, reloadContext)
           adapter.setStreamingURL(reloaded.streamingUrl)
           adapter.setUstreamerConfig(reloaded.ustreamerConfig)
         })
@@ -130,10 +135,10 @@ export default function SabrPlayer({ videoId, title, onReady, startAt = 0, onPro
         adapter.attach(player)
         adapter.setStreamingURL(streamingUrl)
         adapter.setUstreamerConfig(ustreamerConfig)
-        adapter.setServerAbrFormats(formats.map(buildSabrFormat))
+        adapter.setServerAbrFormats(formats.map(f => buildSabrFormat(f as never)))
 
         setPhase('Buffering…')
-        const manifest = await info.toDash({
+        const manifest = await toDash({
           manifest_options: { is_sabr: true, captions_format: 'vtt', include_thumbnails: false },
         })
         if (cancelled) return

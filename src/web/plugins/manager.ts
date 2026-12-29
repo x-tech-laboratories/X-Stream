@@ -16,21 +16,31 @@ export type XStreamPluginHost = PluginHost<XStreamApi>
 
 export function createPluginManager(host: XStreamPluginHost) {
   let activeId: string | null = null
-  const sources = () => host.providers('video_source').map(provided => provided.value)
+  // Added (external/updated) plugins take precedence over built-in ones that provide the same source id.
+  const ordered = () => {
+    const addedIds = new Set(host.list().filter(status => status.source === 'added').map(status => status.manifest.id))
+    const all = host.providers('video_source')
+    return [
+      ...all.filter(provided => addedIds.has(provided.plugin_id)),
+      ...all.filter(provided => !addedIds.has(provided.plugin_id)),
+    ]
+  }
+  const sources = () => ordered().map(provided => provided.value)
 
   return {
     host,
     list: sources,
-    get: (id: string) => sources().find(source => source.id === id),
+    get: (id: string) => ordered().find(provided => provided.id === id)?.value,
 
     setActive(id: string): void {
-      if (!sources().some(source => source.id === id)) throw new Error(`Plugin "${id}" is not registered`)
+      if (!ordered().some(provided => provided.id === id)) throw new Error(`Plugin "${id}" is not registered`)
       activeId = id
     },
 
-    // The picked source, or the first one while the picked one is off or gone.
+    // The picked source (preferring an added override over a built-in one), or the first running source.
     getActive(): VideoPlugin {
-      const provided = host.provider('video_source', activeId ?? undefined)
+      const list = ordered()
+      const provided = (activeId ? list.find(item => item.id === activeId) : undefined) ?? list[0]
       if (!provided) throw new Error('No plugins registered')
       return provided.value
     },
